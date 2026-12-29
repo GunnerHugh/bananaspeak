@@ -97,5 +97,12 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 @keyframes thinking { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  *:not(.countdown), ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 제한 시간 막대. 시간을 알려 주는 정보라서 '동작 줄이기'에서도 줄어듭니다. */
+@keyframes countdown { from { width: 100%; } to { width: 0; } }
+.countdown { animation: countdown linear both; }
+
+/* 글자가 커져도 버튼 아이콘은 줄어들지 않게 */
+button > svg, a > svg { flex-shrink: 0; }

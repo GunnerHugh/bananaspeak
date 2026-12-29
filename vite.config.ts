@@ -3,7 +3,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const SEARCH =
-  'BananaSpeak, a Korean-language app for practising spoken English. Seven short lessons each teach one pattern with a picture-like explanation, say-it-aloud drills and a roleplay chat where Claude replies and corrects each sentence, plus review rounds and a notebook of corrections. Similar to Speak or Duolingo.';
+  'BananaSpeak, a Korean-language app for practising spoken English. Thirty-two short lessons each teach one pattern with a picture-like explanation, say-it-aloud drills and a roleplay chat where Claude replies and corrects each sentence, plus timed A-or-B arenas, two-second transformation drills, a countable-noun quiz, boss rounds and a notebook of corrections. Similar to Speak or Duolingo.';
 
 /** claude.ai에 올릴 때는 스크립트와 스타일을 index.html 한 파일에 담습니다. */
 const singleFile: Plugin = {

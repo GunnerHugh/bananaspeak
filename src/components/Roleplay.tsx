@@ -5,7 +5,8 @@ import { useHasTutor } from '../lib/claude';
 import { sameSentence, usesPattern } from '../lib/patterns';
 import { buzz, NORMAL, SLOW, speak, stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
-import type { Line, Mission, PatternKey, TutorResponse } from '../types';
+import type { Line, Mission, FeelingKey, TutorResponse } from '../types';
+import { weakKeyOf } from '../data/weakness';
 import CorrectionCard from './CorrectionCard';
 import SpeakInput from './SpeakInput';
 import { SpeakButton } from './ui';
@@ -36,13 +37,13 @@ function TutorBubble({ line }: { line: Line }) {
 
 function Feedback({ r }: { r: TutorResponse }) {
   const upgraded = r.native_upgrade.trim() !== '' && !sameSentence(r.native_upgrade, r.user_original);
-  if (!r.is_correct || (upgraded && r.pattern_used)) return <CorrectionCard r={r} />;
+  if (!r.is_correct || (upgraded && (r.pattern_used || r.error_type === 'nuance'))) return <CorrectionCard r={r} />;
   return <p className="card text-[0.9375rem] leading-relaxed">{r.korean_explanation}</p>;
 }
 
-function PatternBoard({ mission, used }: { mission: Mission; used: PatternKey[] }) {
+function PatternBoard({ mission, used }: { mission: Mission; used: FeelingKey[] }) {
   const [open, setOpen] = useState(true);
-  const [picked, setPicked] = useState<PatternKey | null>(null);
+  const [picked, setPicked] = useState<FeelingKey | null>(null);
   const [showSample, setShowSample] = useState(false);
   const hint = mission.patterns.find((p) => p.key === picked);
 
@@ -125,7 +126,7 @@ function RepeatCounter({ mission, count }: { mission: Mission; count: number }) 
 
 export interface RoleplayResult {
   turns: TutorResponse[];
-  used: PatternKey[];
+  used: FeelingKey[];
 }
 
 interface Props {
@@ -135,7 +136,7 @@ interface Props {
 }
 
 export default function Roleplay({ mission, onProgress, onFinish }: Props) {
-  const { state, setSettings, addSentence, addCard } = useStore();
+  const { state, setSettings, addSentence, addCard, noteWeak } = useStore();
   const { apiKey, quiet, slowVoice, autoVoice, handsFree } = state.settings;
   const rate = slowVoice ? SLOW : NORMAL;
   const hasTutor = useHasTutor(apiKey);
@@ -143,7 +144,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
   const [messages, setMessages] = useState<Message[]>([{ kind: 'tutor', line: mission.opening }]);
   const [turns, setTurns] = useState<TutorResponse[]>([]);
   /** 성공할 때마다 하나씩 쌓입니다. distinct 미션이 아니면 같은 패턴이 반복됩니다. */
-  const [used, setUsed] = useState<PatternKey[]>([]);
+  const [used, setUsed] = useState<FeelingKey[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   /** 마지막 교정을 읽는 중이면 리포트로 자동으로 넘기지 않습니다. */
@@ -173,7 +174,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
 
   const matching = (sentence: string) => mission.patterns.filter((p) => usesPattern(sentence, p.match)).map((p) => p.key);
   /** 이번 문장으로 새로 인정되는 패턴 */
-  const credit = (keys: PatternKey[]) =>
+  const credit = (keys: FeelingKey[]) =>
     mission.distinct ? keys.filter((k) => !used.includes(k)) : keys.slice(0, 1);
 
   const send = async (sentence: string) => {
@@ -224,6 +225,9 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
     setUsed(nextUsed);
     onProgress(nextUsed.length);
     if (nextUsed.length > used.length) buzz();
+    // 틀렸거나 더 나은 말이 있던 감각, 그리고 끝내 피해 간 레슨 패턴을 약점으로 셉니다.
+    const weak = [r.feeling_key, !mission.distinct && keys.length === 0 ? mission.patterns[0].key : undefined];
+    noteWeak([...new Set(weak.flatMap((k) => (k && r.error_type !== 'stt_likely' ? [weakKeyOf(k)] : [])))]);
     if (!r.is_correct) {
       const names = mission.patterns.filter((p) => !mission.distinct || keys.includes(p.key)).map((p) => p.pattern);
       const asked = [...messages].reverse().find((m) => m.kind === 'tutor');

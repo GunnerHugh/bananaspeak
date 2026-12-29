@@ -1,19 +1,23 @@
-import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 import { getFeelingByKey, PHASE_META } from '../data/feelingMap';
-import type { PhaseId, PlayableLesson } from '../types';
+import type { PhaseId, Lesson } from '../types';
 
 interface Props {
-  lessons: PlayableLesson[];
+  lessons: Lesson[];
   completedDays: number[];
-  onSelectLesson: (lesson: PlayableLesson) => void;
+  /** 처음에 펼쳐 둘 단계 */
+  current: PhaseId;
+  onSelectLesson: (lesson: Lesson) => void;
 }
 
 const PHASE_ORDER: PhaseId[] = ['phase1', 'phase2', 'phase3'];
 
 /** 단계별 레슨 목록. 순서대로 권하지만 어느 날이든 바로 열 수 있습니다. */
-export default function PhaseSectionList({ lessons, completedDays, onSelectLesson }: Props) {
+export default function PhaseSectionList({ lessons, completedDays, current, onSelectLesson }: Props) {
+  const [open, setOpen] = useState<PhaseId[]>([current]);
   return (
-    <div className="space-y-7">
+    <div className="space-y-4">
       {PHASE_ORDER.map((phaseId) => {
         const meta = PHASE_META[phaseId];
         const items = lessons.filter((l) => l.phaseId === phaseId);
@@ -21,24 +25,27 @@ export default function PhaseSectionList({ lessons, completedDays, onSelectLesso
         const done = items.filter((l) => completedDays.includes(l.day)).length;
         return (
           <section key={phaseId}>
-            <div className="mb-3 flex items-end justify-between gap-2">
-              <div className="min-w-0">
-                <p className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badgeColor}`}>{meta.rankBadge}</p>
-                <h2 className="mt-1.5 text-lg font-extrabold">{meta.title}</h2>
-                <p className="text-sm text-sub">{meta.subtitle}</p>
-              </div>
+            <h2>
+            <button aria-expanded={open.includes(phaseId)} onClick={() => setOpen(open.includes(phaseId) ? open.filter((p) => p !== phaseId) : [...open, phaseId])} className="press flex w-full items-center gap-2 py-2 text-left">
+              <span className="min-w-0 flex-1">
+                <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold ${meta.badgeColor}`}>{meta.rankBadge}</span>
+                <span className="mt-1.5 block text-lg font-extrabold">{meta.title}</span>
+                <span className="block text-sm text-sub">{meta.subtitle}</span>
+              </span>
               <span className="font-bold tabular-nums text-sub" role="img" aria-label={`${items.length}개 중 ${done}개 완료`}>
                 {done}/{items.length}
               </span>
-            </div>
-            <ul className="space-y-2">
+              <ChevronDown size={22} className={`shrink-0 ${open.includes(phaseId) ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            </h2>
+            {open.includes(phaseId) && <ul className="mt-2 space-y-2">
               {items.map((lesson) => (
                 <li key={lesson.day}>
                   <button onClick={() => onSelectLesson(lesson)} className="card press flex min-h-16 w-full items-center gap-2 py-3 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-extrabold text-banana-deep">DAY {lesson.day}</span>
-                        <span className="rounded-md bg-ground px-2 py-0.5 text-xs font-semibold">{getFeelingByKey(lesson.feelingKey).cueBadge}</span>
+                        <span className="rounded-md bg-ground px-2 py-0.5 text-xs font-semibold">{getFeelingByKey(lesson.feelingKey)?.cueBadge}</span>
                       </span>
                       <span className="mt-1 block font-bold">{lesson.target_pattern}</span>
                       <span className="block text-sm text-sub">{lesson.title}</span>
@@ -51,7 +58,7 @@ export default function PhaseSectionList({ lessons, completedDays, onSelectLesso
                   </button>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </section>
         );
       })}

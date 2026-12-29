@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useCloudSync } from './lib/cloud';
 import { reviewCard } from './lib/srs';
-import { countSentence, initialState, loadState, saveState } from './lib/storage';
-import type { AppState, NoteCard, Resume, TutorResponse } from './types';
+import { addWeak, countSentence, countWarmup, easeWeak, finishLesson, initialState, loadState, saveState } from './lib/storage';
+import type { AppState, Lesson, NoteCard, Resume, TutorResponse, WeakKey } from './types';
 
 function useStoreValue() {
   const [state, setState] = useState<AppState>(loadState);
@@ -44,13 +44,12 @@ function useStoreValue() {
     [],
   );
   const setResume = useCallback((resume: Resume) => setState((s) => (s.completedDays.includes(resume.day) ? s : { ...s, resume })), []);
-  const completeDay = useCallback(
-    (day: number) =>
-      setState((s) =>
-        s.completedDays.includes(day)
-          ? s
-          : { ...s, completedDays: [...s.completedDays, day], resume: s.resume?.day === day ? null : s.resume },
-      ),
+  const completeLesson = useCallback((lesson: Lesson) => setState((s) => finishLesson(s, lesson)), []);
+  const warmed = useCallback((id: string) => setState((s) => countWarmup(s, id)), []);
+  const noteWeak = useCallback((keys: WeakKey[]) => setState((s) => addWeak(s, keys)), []);
+  const finishArena = useCallback(
+    (id: string, percent: number, cleared: WeakKey[]) =>
+      setState((s) => cleared.reduce(easeWeak, { ...s, arena: { ...s.arena, [id]: Math.max(s.arena[id] ?? 0, percent) } })),
     [],
   );
   const passReview = useCallback(
@@ -60,7 +59,7 @@ function useStoreValue() {
   );
   const resetProgress = useCallback(() => setState((s) => ({ ...initialState, settings: s.settings })), []);
 
-  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeDay, passReview, resetProgress };
+  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeLesson, warmed, noteWeak, finishArena, passReview, resetProgress };
 }
 
 const StoreContext = createContext<ReturnType<typeof useStoreValue> | null>(null);

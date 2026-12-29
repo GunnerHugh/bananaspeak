@@ -9,7 +9,7 @@ import Report from './Report';
 import Roleplay, { type RoleplayResult } from './Roleplay';
 
 export default function BossPlayer({ review, onClose }: { review: Review; onClose: () => void }) {
-  const { passReview } = useStore();
+  const { passReview, noteWeak } = useStore();
   const { confirm } = useFeedback();
   const mission = useMemo(() => reviewMission(review), [review]);
   const [count, setCount] = useState(0);
@@ -25,6 +25,11 @@ export default function BossPlayer({ review, onClose }: { review: Review; onClos
 
   const progress = useCallback((n: number) => setCount(n), []);
   const missing = result ? mission.patterns.filter((p) => !result.used.includes(p.key)) : [];
+
+  const finish = useCallback((r: RoleplayResult) => {
+    noteWeak(mission.patterns.filter((p) => !r.used.includes(p.key)).map((p) => p.key));
+    setResult(r);
+  }, [mission, noteWeak]);
 
   const close = async () => {
     const ok =
@@ -47,7 +52,7 @@ export default function BossPlayer({ review, onClose }: { review: Review; onClos
           onClose={onClose}
         />
       ) : (
-        <Roleplay mission={mission} onProgress={progress} onFinish={setResult} />
+        <Roleplay mission={mission} onProgress={progress} onFinish={finish} />
       )}
     </main>
   );

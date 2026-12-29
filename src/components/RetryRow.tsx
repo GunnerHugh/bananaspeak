@@ -12,7 +12,7 @@ import { DrillDiff } from './WordDiff';
 const repeated = new Set<string>();
 
 /** 교정 문장을 듣고, 한 번 소리 내어 말해서 통과하기 */
-export default function RetryRow({ text, accept = [] }: { text: string; accept?: string[] }) {
+export default function RetryRow({ text, accept = [], blind = false }: { text: string; accept?: string[]; /** 영어 글자를 숨깁니다 */ blind?: boolean }) {
   const { state, addSentence } = useStore();
   const { quiet, handsFree } = state.settings;
   const [done, setDone] = useState(() => repeated.has(text));
@@ -45,7 +45,7 @@ export default function RetryRow({ text, accept = [] }: { text: string; accept?:
   return (
     <div className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
-        <SpeedButtons text={text} />
+        <SpeedButtons text={text} label={blind ? '대사' : undefined} />
         {(!done || active) && (
           <button
             type="button"
@@ -77,14 +77,14 @@ export default function RetryRow({ text, accept = [] }: { text: string; accept?:
         {active && (
           <div className="mt-2">
             <VoiceWave state={mic.phase === 'starting' ? 'starting' : mic.phase === 'finishing' ? 'analyzing' : 'listening'} />
-            {said && <p lang="en" className="text-center">{said}</p>}
+            {said && !blind && <p lang="en" className="text-center">{said}</p>}
           </div>
         )}
         {!active && mic.error && <p className="mt-2 text-sm text-coral">{mic.error}</p>}
         {!active && missed && (
           <div className="mt-3">
-            <p className="mb-1 text-sm font-bold">조금만 더! 표시된 말을 챙겨보세요.</p>
-            <DrillDiff said={said} target={text} />
+            <p className="mb-1 text-sm font-bold">조금만 더! {blind ? '한 번 더 듣고 따라 해보세요.' : '표시된 말을 챙겨보세요.'}</p>
+            {!blind && <DrillDiff said={said} target={text} />}
           </div>
         )}
         {!active && done && !missed && (

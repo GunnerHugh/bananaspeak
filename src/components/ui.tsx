@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { NORMAL, SLOW, speak, stopSpeaking, useSpeaking } from '../lib/speech';
 import { useStore } from '../store';
 
-export function SpeakButton({ text }: { text: string }) {
+export function SpeakButton({ text, label }: { text: string; label?: string }) {
   const { state } = useStore();
   const speaking = useSpeaking()?.text === text;
   return (
@@ -11,7 +11,7 @@ export function SpeakButton({ text }: { text: string }) {
       type="button"
       className="icon-btn border border-edge bg-surface"
       onClick={() => (speaking ? stopSpeaking() : speak(text, state.settings.slowVoice ? SLOW : NORMAL))}
-      aria-label={speaking ? '발음 멈추기' : `발음 듣기: ${text}`}
+      aria-label={speaking ? '발음 멈추기' : `발음 듣기: ${label ?? text}`}
     >
       {speaking ? <Square size={16} className="fill-current" aria-hidden /> : <Volume2 size={20} aria-hidden />}
     </button>
@@ -19,7 +19,7 @@ export function SpeakButton({ text }: { text: string }) {
 }
 
 /** 보통 속도와 느린 속도로 듣기 */
-export function SpeedButtons({ text }: { text: string }) {
+export function SpeedButtons({ text, label }: { text: string; /** 글자를 숨길 때 읽어 줄 이름 */ label?: string }) {
   const now = useSpeaking();
   return (
     <>
@@ -31,7 +31,7 @@ export function SpeedButtons({ text }: { text: string }) {
             type="button"
             className="btn-line px-3 tabular-nums"
             onClick={() => (playing ? stopSpeaking() : speak(text, rate))}
-            aria-label={playing ? '발음 멈추기' : `${rate === SLOW ? '느리게' : '보통 속도로'} 듣기: ${text}`}
+            aria-label={playing ? '발음 멈추기' : `${rate === SLOW ? '느리게' : '보통 속도로'} 듣기: ${label ?? text}`}
           >
             {playing ? <Square size={14} className="fill-current" aria-hidden /> : <Volume2 size={18} aria-hidden />} {rate.toFixed(1)}x
           </button>

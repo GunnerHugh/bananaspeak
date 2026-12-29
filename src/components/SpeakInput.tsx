@@ -16,6 +16,8 @@ interface Props {
   busy?: boolean;
   /** 결과를 보는 동안 숨기되, 버튼 한 번으로 바로 다시 말할 수 있게 남겨 둡니다. */
   hidden?: boolean;
+  /** 소리만 듣기: 인식된 영어 글자를 보여 주지 않습니다. */
+  blind?: boolean;
 }
 export interface SpeakInputHandle {
   /** 인식된 문장을 글자로 고치기 */
@@ -25,7 +27,7 @@ export interface SpeakInputHandle {
 }
 
 const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
-  { value, onChange, onSubmit, submitOnSpeechEnd, busy = false, hidden = false }, ref,
+  { value, onChange, onSubmit, submitOnSpeechEnd, busy = false, hidden = false, blind = false }, ref,
 ) {
   const { quiet, handsFree } = useStore().state.settings;
   const [typing, setTyping] = useState(false);
@@ -34,7 +36,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
   const tutorSpeaking = useSpeaking() !== null;
   const showMic = !quiet && mic.supported;
   const active = mic.phase !== 'idle';
-  const showField = !showMic || typing || value !== '' || active || mic.error !== '';
+  const showField = !showMic || typing || mic.error !== '' || (!blind && (value !== '' || active));
   const canSubmit = value.trim() !== '' && !busy && !active;
   const submit = () => canSubmit && onSubmit(value.trim());
 

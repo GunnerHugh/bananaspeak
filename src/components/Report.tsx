@@ -1,6 +1,7 @@
 import { todayCount } from '../lib/storage';
 import { useStore } from '../store';
 import type { MissionPattern, TutorResponse } from '../types';
+import { diffWords } from '../lib/diff';
 import CorrectionCard from './CorrectionCard';
 import { GoalBar, SpeakButton } from './ui';
 
@@ -16,7 +17,10 @@ interface Props {
 
 export default function Report({ eyebrow, title, summary, turns, missing = [], onClose }: Props) {
   const fixes = turns.filter((t) => !t.is_correct);
-  const good = turns.filter((t) => t.is_correct && t.pattern_used);
+  // 이미 통과했지만 더 원어민다워질 수 있는 문장 하나
+  const better = (t: TutorResponse) => t.is_correct && t.native_upgrade !== '' && diffWords(t.user_original, t.native_upgrade).score < 1;
+  const upgrade = turns.find((t) => better(t) && t.error_type === 'nuance') ?? turns.find(better);
+  const good = turns.filter((t) => t.is_correct && t.pattern_used && t !== upgrade);
   const { state } = useStore();
   return (
     <>
@@ -31,6 +35,15 @@ export default function Report({ eyebrow, title, summary, turns, missing = [], o
         <div className="card mx-5 mt-3 py-0">
           <GoalBar count={todayCount(state)} goal={state.settings.dailyGoal} />
         </div>
+
+        {upgrade && (
+          <section className="px-5 pt-7">
+            <h2 className="text-xl font-extrabold">아쉬운 턴 1개 업그레이드</h2>
+            <p className="mt-1 text-sub">잘 통과한 말이에요. 한 끗만 바꿔 다시 말해보세요.</p>
+            <p lang="en" className="mb-3 mt-3 text-lg font-semibold">{upgrade.user_original}</p>
+            <CorrectionCard r={upgrade} />
+          </section>
+        )}
 
         {fixes.length > 0 && (
           <section className="px-5 pt-7">

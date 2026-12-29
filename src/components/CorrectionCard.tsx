@@ -1,14 +1,15 @@
 import { Volume2 } from 'lucide-react';
 import { getFeelingByKey } from '../data/feelingMap';
 import { sameSentence } from '../lib/patterns';
-import type { FeelingKey, TutorResponse } from '../types';
+import type { TutorResponse } from '../types';
+import FeelingCard from './FeelingCards';
 import RetryRow from './RetryRow';
 import { After, Before } from './WordDiff';
 
 /** 교정 카드. 맞은 문장이라도 더 자연스러운 표현이 있으면 그 부분만 보여 줍니다. */
 export default function CorrectionCard({ r }: { r: TutorResponse }) {
   const fixed = !r.is_correct;
-  const [used] = r.matched_patterns;
+  const key = getFeelingByKey(r.feeling_key ?? r.matched_patterns[0])?.key;
   const upgraded = !sameSentence(r.corrected, r.native_upgrade);
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -37,8 +38,9 @@ export default function CorrectionCard({ r }: { r: TutorResponse }) {
         <RetryRow key={r.native_upgrade} text={r.native_upgrade} accept={[r.corrected]} />
       </div>
       <div className="space-y-2 px-4 py-3 text-[0.9375rem] leading-relaxed">
-        {fixed && used && <p className="font-bold">{getFeelingByKey(used as FeelingKey).cueBadge}</p>}
+        {key && (fixed || r.feeling_key) && <p className="font-bold">{getFeelingByKey(key)?.cueBadge}</p>}
         <p>{r.korean_explanation}</p>
+        <FeelingCard of={r.feeling_key} />
       </div>
     </div>
   );

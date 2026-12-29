@@ -2,19 +2,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lessonMission } from '../data/lessons';
 import { stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
-import type { PlayableLesson, TutorResponse } from '../types';
+import type { Lesson, TutorResponse } from '../types';
 import BriefingStep from './BriefingStep';
 import DrillStep from './DrillStep';
 import { useFeedback } from './Feedback';
 import PlayerHeader from './PlayerHeader';
 import Report from './Report';
+import Training from './Training';
 import Roleplay, { type RoleplayResult } from './Roleplay';
 
 type Step = 'briefing' | 'drill' | 'roleplay' | 'report';
 const STEP_LABEL: Record<Step, string> = { briefing: '원리 브리핑', drill: '스피킹 드릴', roleplay: 'AI 롤플레잉', report: '리포트' };
 
-export default function LessonPlayer({ lesson, onClose }: { lesson: PlayableLesson; onClose: () => void }) {
-  const { state, completeDay, setResume } = useStore();
+export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
+  const { state, completeLesson, setResume } = useStore();
   const { confirm } = useFeedback();
   const mission = useMemo(() => lessonMission(lesson), [lesson]);
   // 하다가 나간 레슨은 그 자리에서 이어 합니다.
@@ -22,6 +23,8 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: PlayableLess
   const [step, setStep] = useState<Step>(from?.step ?? 'briefing');
   const [drill, setDrill] = useState(Math.min(from?.drill ?? 0, lesson.drills.length - 1));
   const [count, setCount] = useState(0);
+  /** 브리핑에서 연 워밍업이나 짝 훈련. 끝나면 레슨으로 돌아옵니다. */
+  const [train, setTrain] = useState<string | null>(null);
   const [turns, setTurns] = useState<TutorResponse[]>([]);
 
   useEffect(() => stopSpeaking, [step]);
@@ -32,10 +35,10 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: PlayableLess
   const finish = useCallback(
     (result: RoleplayResult) => {
       setTurns(result.turns);
-      completeDay(lesson.day);
+      completeLesson(lesson);
       setStep('report');
     },
-    [completeDay, lesson.day],
+    [completeLesson, lesson],
   );
 
   const drills = lesson.drills.length;
@@ -50,15 +53,19 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: PlayableLess
     if (ok) onClose();
   };
 
+  if (train) return <Training id={train} onClose={() => setTrain(null)} backLabel="레슨으로" />;
   return (
     <main className="pt-safe flex min-h-0 flex-1 flex-col">
       <PlayerHeader label={STEP_LABEL[step]} done={done} total={total} onClose={close} />
-      {step === 'briefing' && <BriefingStep lesson={lesson} onNext={() => setStep('drill')} />}
+      {step === 'briefing' && <BriefingStep lesson={lesson} onNext={() => setStep('drill')} onTrain={setTrain} />}
       {step === 'drill' && (
         <DrillStep
           key={drill}
-          lesson={lesson}
+          drill={lesson.drills[drill]}
+          feelingKey={lesson.feelingKey}
           index={drill}
+          total={drills}
+          nextLabel={drill + 1 < drills ? '다음 문장' : '롤플레잉 시작'}
           onNext={() => (drill + 1 < drills ? setDrill(drill + 1) : setStep('roleplay'))}
         />
       )}

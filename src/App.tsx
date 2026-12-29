@@ -8,10 +8,12 @@ import Notebook from './components/Notebook';
 import ReviewSession from './components/ReviewSession';
 import SettingsModal from './components/SettingsModal';
 import SettingsPanel from './components/SettingsPanel';
+import Training from './components/Training';
+import { LESSONS } from './data/lessons';
 import { IN_CLAUDE } from './lib/claude';
 import { dueCards } from './lib/srs';
 import { StoreProvider, useStore } from './store';
-import type { PlayableLesson, Review } from './types';
+import type { Lesson, Review } from './types';
 
 const TABS = [
   { id: 'home', label: '홈', icon: House },
@@ -24,9 +26,10 @@ function Shell() {
   const { state } = useStore();
   const { snack } = useFeedback();
   const [tab, setTab] = useState<Tab>('home');
-  const [lesson, setLesson] = useState<PlayableLesson | null>(null);
+  const [lesson, setLesson] = useState<Lesson | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [train, setTrain] = useState<string | null>(null);
   const due = dueCards(state.cards).length;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
@@ -63,6 +66,8 @@ function Shell() {
         <BossPlayer key={review.id} review={review} onClose={() => setReview(null)} />
       ) : reviewing ? (
         <ReviewSession onClose={() => setReviewing(false)} />
+      ) : train ? (
+        <Training key={train} id={train} onClose={() => setTrain(null)} onLesson={(day) => { setTrain(null); setLesson(LESSONS.find((l) => l.day === day) ?? null); }} />
       ) : (
         <>
           <main
@@ -74,6 +79,7 @@ function Shell() {
               <Home
                 onStart={(l) => start(() => setLesson(l))}
                 onBoss={(r) => start(() => setReview(r))}
+                onTrain={(id) => start(() => setTrain(id))}
                 onSettings={() => setSettingsOpen(true)}
               />
             )}

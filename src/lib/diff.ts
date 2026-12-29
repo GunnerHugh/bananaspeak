@@ -7,7 +7,7 @@ export interface Piece {
   /** 앞 조각에 붙여 씁니다 */
   glue: boolean;
 }
-export type Op = { type: 'same' | 'missing' | 'extra'; text: string; glue: boolean };
+export type Op = { type: 'same' | 'missing' | 'extra'; text: string; glue: boolean; /** 비교에 쓴 기본 모양 */ word: string };
 
 interface Token {
   text: string;
@@ -61,14 +61,14 @@ export function diffWords(said: string, target: string) {
   let j = 0;
   while (i < a.length || j < b.length) {
     if (i < a.length && j < b.length && same(a[i], b[j])) {
-      ops.push({ type: 'same', text: b[j].text, glue: b[j].glue });
+      ops.push({ type: 'same', text: b[j].text, glue: b[j].glue, word: b[j].forms[0] });
       saidPieces.push(piece(a[i++], true));
       targetPieces.push(piece(b[j++], true));
     } else if (i < a.length && (j === b.length || len[i + 1][j] >= len[i][j + 1])) {
-      ops.push({ type: 'extra', text: a[i].text, glue: a[i].glue });
+      ops.push({ type: 'extra', text: a[i].text, glue: a[i].glue, word: a[i].forms[0] });
       saidPieces.push(piece(a[i++], false));
     } else {
-      ops.push({ type: 'missing', text: b[j].text, glue: b[j].glue });
+      ops.push({ type: 'missing', text: b[j].text, glue: b[j].glue, word: b[j].forms[0] });
       targetPieces.push(piece(b[j++], false));
     }
   }
