@@ -46,14 +46,16 @@ export default function RetryRow({ text, accept = [] }: { text: string; accept?:
     <div className="mt-2">
       <div className="flex flex-wrap items-center gap-2">
         <SpeedButtons text={text} />
-        <button
-          type="button"
-          onClick={active ? mic.stop : start}
-          className={`btn flex-1 whitespace-nowrap px-3 ${active ? 'bg-ink text-surface' : done ? 'border border-edge bg-surface' : 'bg-banana text-banana-on'}`}
-        >
-          {active ? <Square size={16} className="fill-current" aria-hidden /> : missed || done ? <RotateCcw size={18} aria-hidden /> : <Mic size={18} aria-hidden />}
-          {active ? '말하기 끝' : missed || done ? '다시 말하기' : '따라 말하기'}
-        </button>
+        {(!done || active) && (
+          <button
+            type="button"
+            onClick={active ? mic.stop : start}
+            className={`btn min-w-0 flex-1 px-3 ${active ? 'bg-mint text-banana-on' : 'bg-ink text-surface'}`}
+          >
+            {active ? <Square size={16} className="fill-current" aria-hidden /> : missed ? <RotateCcw size={18} aria-hidden /> : <Mic size={18} aria-hidden />}
+            {active ? '말하기 끝' : missed ? '다시 말하기' : '1번 따라 말하기'}
+          </button>
+        )}
       </div>
       {(typing || mic.error) && !active && (
         <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); check(said); }}>
@@ -88,7 +90,7 @@ export default function RetryRow({ text, accept = [] }: { text: string; accept?:
         {!active && done && !missed && (
           <p className="mt-2 flex items-center gap-1.5 font-bold text-leaf">
             <span className="grid h-5 w-5 place-items-center rounded-full bg-mint text-banana-on"><Check size={14} strokeWidth={3.5} aria-hidden /></span>
-            따라 말하기 완료
+            입에 붙이기 완료!
           </p>
         )}
       </div>

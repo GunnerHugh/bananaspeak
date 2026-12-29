@@ -11,7 +11,7 @@ import SettingsPanel from './components/SettingsPanel';
 import { IN_CLAUDE } from './lib/claude';
 import { dueCards } from './lib/srs';
 import { StoreProvider, useStore } from './store';
-import type { Lesson, Review } from './types';
+import type { PlayableLesson, Review } from './types';
 
 const TABS = [
   { id: 'home', label: '홈', icon: House },
@@ -24,7 +24,7 @@ function Shell() {
   const { state } = useStore();
   const { snack } = useFeedback();
   const [tab, setTab] = useState<Tab>('home');
-  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [lesson, setLesson] = useState<PlayableLesson | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const due = dueCards(state.cards).length;

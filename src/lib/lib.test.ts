@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LESSONS, lessonMission } from '../data/lessons';
 import { REVIEWS, reviewMission } from '../data/reviews';
-import { askTutor, parseTutorResponse } from './aiTutor';
+import { FEELING_MAP, FORBIDDEN_GRAMMAR_JARGON, getFeelingByKey, PHASE_META } from '../data/feelingMap';
+import { askTutor, buildTutorSystemPrompt, parseTutorResponse, withoutJargon } from './aiTutor';
 import { mockTutor } from './mockTutor';
 import type { AppState, NoteCard } from '../types';
 import { usesPattern } from './patterns';
@@ -9,7 +10,6 @@ import { joinTranscripts } from './useSpeech';
 import { diffWords, REPEAT_PASS } from './diff';
 import { dueCards, dueLabel, reviewCard } from './srs';
 import { countSentence, currentStreak, initialState, mergeStates, withDefaults } from './storage';
-import { toEmbedUrl } from './youtube';
 
 const ask = (day: number, text: string) => {
   const lesson = LESSONS[day - 1];
@@ -77,8 +77,33 @@ describe('보스전', () => {
   });
 });
 
-it('모든 드릴에 한글 문장이 있다 (ko / ko_prompt)', () => {
-  for (const l of LESSONS) for (const d of l.drills) expect(d.ko, d.id).not.toBe('');
+it('레슨마다 감각 정보가 맞게 연결돼 있다', () => {
+  for (const l of LESSONS) {
+    expect(getFeelingByKey(l.feelingKey)).toMatchObject({ key: l.feelingKey, pattern: l.target_pattern });
+    expect(PHASE_META[l.phaseId].title).toBe(l.phase);
+    for (const d of l.drills) for (const field of ['ko_prompt', 'feeling_cue', 'hint'] as const) expect(d[field], d.id).toBeTruthy();
+  }
+});
+
+describe('문법 용어 금지', () => {
+  it('AI 지침에 감각 사전과 금지어가 들어 있다', () => {
+    const prompt = buildTutorSystemPrompt();
+    for (const f of Object.values(FEELING_MAP)) expect(prompt).toContain(f.coreFeeling);
+    for (const word of FORBIDDEN_GRAMMAR_JARGON) expect(prompt).toContain(word);
+  });
+  it('앱의 모든 문구에 금지어가 없다', () => {
+    const files = import.meta.glob(['/src/**/*.{ts,tsx,json}', '!/src/data/feelingMap.ts', '!/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    expect(Object.keys(files).length).toBeGreaterThan(20);
+    for (const [name, text] of Object.entries(files))
+      for (const word of FORBIDDEN_GRAMMAR_JARGON) expect(text.includes(word), `${name}: ${word}`).toBe(false);
+    expect(JSON.stringify(FEELING_MAP)).not.toMatch(new RegExp(FORBIDDEN_GRAMMAR_JARGON.join('|')));
+  });
+  it('AI가 쓰면 그 문장만 빼고, 남는 게 없으면 감각 설명으로 바꾼다', () => {
+    expect(withoutJargon('이건 현재 완료예요. 영수증을 쥔 느낌이에요!')).toBe('영수증을 쥔 느낌이에요!');
+    const { patterns } = lessonMission(LESSONS[2]);
+    const base = mockTutor({ user_transcript: 'I would have gone', target_pattern: '', scenario: '', mission_count: 0 }, patterns, () => ({ en: 'a', ko: 'b' }));
+    expect(parseTutorResponse({ ...base, korean_explanation: '가정법이에요.' }, 'x', patterns).korean_explanation).toContain('상상 채널');
+  });
 });
 
 describe('불꽃', () => {
@@ -129,12 +154,6 @@ it('두 기기의 기록을 합친다', () => {
   expect(mergeStates(mine, theirs)).toMatchObject({ completedDays: [1, 2], streak: { count: 5 }, today: { count: 3 } });
 });
 
-it('유튜브 링크만 임베드한다', () => {
-  expect(toEmbedUrl('https://youtu.be/dQw4w9WgXcQ?t=30')).toContain('/embed/dQw4w9WgXcQ?playsinline=1&start=30');
-  expect(toEmbedUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toContain('dQw4w9WgXcQ');
-  expect(toEmbedUrl('https://evil.com/watch?v=dQw4w9WgXcQ')).toBeNull();
-  expect(toEmbedUrl('javascript:alert(1)')).toBeNull();
-});
 
 describe('단어 비교', () => {
   const ops = (said: string, target: string) => diffWords(said, target).ops.filter((o) => o.type !== 'same').map((o) => `${o.type}:${o.text}`);

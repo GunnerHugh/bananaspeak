@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lessonMission } from '../data/lessons';
 import { stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
-import type { Lesson, TutorResponse } from '../types';
-import Briefing from './Briefing';
+import type { PlayableLesson, TutorResponse } from '../types';
+import BriefingStep from './BriefingStep';
 import DrillStep from './DrillStep';
 import { useFeedback } from './Feedback';
 import PlayerHeader from './PlayerHeader';
@@ -13,7 +13,7 @@ import Roleplay, { type RoleplayResult } from './Roleplay';
 type Step = 'briefing' | 'drill' | 'roleplay' | 'report';
 const STEP_LABEL: Record<Step, string> = { briefing: '원리 브리핑', drill: '스피킹 드릴', roleplay: 'AI 롤플레잉', report: '리포트' };
 
-export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
+export default function LessonPlayer({ lesson, onClose }: { lesson: PlayableLesson; onClose: () => void }) {
   const { state, completeDay, setResume } = useStore();
   const { confirm } = useFeedback();
   const mission = useMemo(() => lessonMission(lesson), [lesson]);
@@ -53,7 +53,7 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onCl
   return (
     <main className="pt-safe flex min-h-0 flex-1 flex-col">
       <PlayerHeader label={STEP_LABEL[step]} done={done} total={total} onClose={close} />
-      {step === 'briefing' && <Briefing lesson={lesson} onNext={() => setStep('drill')} />}
+      {step === 'briefing' && <BriefingStep lesson={lesson} onNext={() => setStep('drill')} />}
       {step === 'drill' && (
         <DrillStep
           key={drill}

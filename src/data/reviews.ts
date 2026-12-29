@@ -1,6 +1,6 @@
 import { PATTERNS } from '../lib/patterns';
 import type { Line, Mission, PatternKey, Review } from '../types';
-import { LESSONS } from './lessons';
+import { getFeelingByKey } from './feelingMap';
 import reviews from './reviewMissions.json';
 
 /* 보스전 내용은 reviewMissions.json에서 고칩니다. 여기에는 체험(Mock) 모드에만 필요한 대사를 둡니다. */
@@ -57,7 +57,7 @@ export function reviewMission(review: Review): Mission {
       cue: p.feeling_cue,
       trigger_ko: p.sample_trigger_ko,
       sample: p.sample_en,
-      tip: LESSONS.find((l) => l.key === p.key)?.briefing.examples[0].tip ?? '',
+      tip: getFeelingByKey(p.key).soundRule,
     })),
     distinct: true,
     passAt: review.min_pass_count,

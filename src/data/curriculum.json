@@ -1,9 +1,11 @@
 [
   {
     "day": 1,
+    "phaseId": "phase1",
     "phase": "Phase 1. 뼈대 감각",
     "title": "이미 끝난 상태를 지금 갖고 있는 느낌",
     "target_pattern": "have + PP",
+    "feelingKey": "have_pp",
     "briefing": {
       "core_feeling": "과거의 '행동'을 말하는 게 아니라, 행동이 끝나고 남은 '상태'를 지금 손에 들고 있다는 느낌으로 말하세요.",
       "metaphor": "계산을 끝내고 영수증을 지갑에 넣고 다니는 그림.",
@@ -25,6 +27,7 @@
       {
         "id": "d1-1",
         "level": "core",
+        "feeling_cue": "이미 봐 둔 상태",
         "ko_prompt": "나 이미 그거 봤어.",
         "target_en": "I've already seen it.",
         "native_alt": "I've seen that already.",
@@ -34,6 +37,7 @@
       {
         "id": "d1-2",
         "level": "expand",
+        "feeling_cue": "아직 결정이 없는 상태",
         "ko_prompt": "나 아직 결정 못 했어.",
         "target_en": "I haven't decided yet.",
         "native_alt": "I still haven't made up my mind.",
@@ -43,6 +47,7 @@
       {
         "id": "d1-3",
         "level": "natural",
+        "feeling_cue": "방금 막 보낸 상태",
         "ko_prompt": "방금 그 사람한테 문자 보냈어.",
         "target_en": "I've just texted him.",
         "native_alt": "Just texted him.",
@@ -59,9 +64,11 @@
   },
   {
     "day": 2,
+    "phaseId": "phase1",
     "phase": "Phase 1. 뼈대 감각",
     "title": "이성보다 기분·몸이 끌리는 느낌",
     "target_pattern": "I feel like ~ing",
+    "feelingKey": "feel_like",
     "briefing": {
       "core_feeling": "'I want to'가 명확한 목표·욕구라면, 'I feel like ~ing'는 지금 분위기나 컨디션이 그쪽으로 쏠리는 부드러운 감각입니다.",
       "metaphor": "퇴근길에 이유 없이 떡볶이 냄새에 발걸음이 멈추는 느낌.",
@@ -83,6 +90,7 @@
       {
         "id": "d2-1",
         "level": "core",
+        "feeling_cue": "잠 쪽으로 쏠림",
         "ko_prompt": "나 그냥 자고 싶어.",
         "target_en": "I feel like sleeping.",
         "native_alt": "I just feel like crashing.",
@@ -92,6 +100,7 @@
       {
         "id": "d2-2",
         "level": "expand",
+        "feeling_cue": "매운맛 쪽으로 쏠림",
         "ko_prompt": "오늘 왠지 매운 거 먹고 싶어.",
         "target_en": "I feel like eating something spicy today.",
         "native_alt": "I'm really craving something spicy today.",
@@ -101,6 +110,7 @@
       {
         "id": "d2-3",
         "level": "natural",
+        "feeling_cue": "일 쪽으론 안 끌림",
         "ko_prompt": "지금은 일할 기분이 아니야.",
         "target_en": "I don't feel like working right now.",
         "native_alt": "Not really in the mood to work right now.",
@@ -117,9 +127,11 @@
   },
   {
     "day": 3,
+    "phaseId": "phase2",
     "phase": "Phase 2. 확장 감각",
     "title": "현실과 다른 상상의 세계에서 벌어진 일",
     "target_pattern": "would have + PP",
+    "feelingKey": "would_have",
     "briefing": {
       "core_feeling": "현실에선 안 일어났지만, 머릿속 '만약'이라는 평행우주를 열어 놓고 거기서 벌어졌을 결과를 리플레이하는 감각입니다.",
       "metaphor": "현실 채널을 잠깐 끄고 '상상 채널'로 돌리는 느낌.",
@@ -141,7 +153,8 @@
       {
         "id": "d3-1",
         "level": "core",
-        "ko": "나 그거 놓쳤을 거야.",
+        "feeling_cue": "상상 속에선 놓침",
+        "ko_prompt": "나 그거 놓쳤을 거야.",
         "target_en": "I would have missed it.",
         "native_alt": "I would've totally missed it.",
         "hint": "상상 속에선 이미 놓친 상태",
@@ -150,7 +163,8 @@
       {
         "id": "d3-2",
         "level": "expand",
-        "ko": "너 없었으면 나 진짜 헤맸을 거야.",
+        "feeling_cue": "상상 속에선 길 잃음",
+        "ko_prompt": "너 없었으면 나 진짜 헤맸을 거야.",
         "target_en": "I would have been lost without you.",
         "native_alt": "I would've been so lost without you.",
         "hint": "상상 속에선 이미 길 잃은 상태",
@@ -159,7 +173,8 @@
       {
         "id": "d3-3",
         "level": "natural",
-        "ko": "미리 알았으면 안 갔을 거야.",
+        "feeling_cue": "상상 속에선 안 감",
+        "ko_prompt": "미리 알았으면 안 갔을 거야.",
         "target_en": "I wouldn't have gone if I knew.",
         "native_alt": "If I'd known, I wouldn't have gone.",
         "hint": "상상 속에선 안 가는 선택을 함",
@@ -175,9 +190,11 @@
   },
   {
     "day": 4,
+    "phaseId": "phase2",
     "phase": "Phase 2. 확장 감각",
     "title": "예전엔 당연했지만 지금은 딱 끊긴 과거",
     "target_pattern": "used to",
+    "feelingKey": "used_to",
     "briefing": {
       "core_feeling": "'옛날엔 그랬지(근데 지금은 아니야)'라는 대비를 단어 두 개로 한 번에 찍어 주는 감각입니다.",
       "metaphor": "빛바랜 폴라로이드 사진을 보며 '나도 저럴 때가 있었는데' 하는 기분.",
@@ -199,7 +216,8 @@
       {
         "id": "d4-1",
         "level": "core",
-        "ko": "나 원래 여기 자주 왔었어.",
+        "feeling_cue": "지금은 뜸한 단골",
+        "ko_prompt": "나 원래 여기 자주 왔었어.",
         "target_en": "I used to come here a lot.",
         "native_alt": "I used to hang out here all the time.",
         "hint": "지금은 덜 오는 예전 단골 느낌",
@@ -208,7 +226,8 @@
       {
         "id": "d4-2",
         "level": "expand",
-        "ko": "나 예전엔 밤새 게임하곤 했어.",
+        "feeling_cue": "지금은 끊긴 습관",
+        "ko_prompt": "나 예전엔 밤새 게임하곤 했어.",
         "target_en": "I used to play games all night.",
         "native_alt": "I used to stay up all night gaming.",
         "hint": "옛날엔 당연했지만 지금은 끊긴 습관",
@@ -217,7 +236,8 @@
       {
         "id": "d4-3",
         "level": "natural",
-        "ko": "예전엔 매운 거 전혀 못 먹었어.",
+        "feeling_cue": "그땐 안 그랬음",
+        "ko_prompt": "예전엔 매운 거 전혀 못 먹었어.",
         "target_en": "I didn't use to eat spicy food.",
         "native_alt": "I couldn't handle spicy food back then.",
         "hint": "과거엔 그렇지 않았다는 대비",
@@ -233,9 +253,11 @@
   },
   {
     "day": 5,
+    "phaseId": "phase2",
     "phase": "Phase 2. 확장 감각",
     "title": "룰이나 약속상 '원래 하기로 되어 있는' 느낌",
     "target_pattern": "I'm supposed to",
+    "feelingKey": "supposed_to",
     "briefing": {
       "core_feeling": "내 의지보다 일정·규칙·약속이라는 보이지 않는 대본 위에 그렇게 적혀 있다는 느낌입니다.",
       "metaphor": "손등에 적어 둔 오늘의 일정 메모를 가리키는 기분.",
@@ -257,7 +279,8 @@
       {
         "id": "d5-1",
         "level": "core",
-        "ko": "내일 비 온대.",
+        "feeling_cue": "예보에 적힌 일",
+        "ko_prompt": "내일 비 온대.",
         "target_en": "It's supposed to rain tomorrow.",
         "native_alt": "They say it's supposed to pour tomorrow.",
         "hint": "일기예보상 예정된 그림",
@@ -266,7 +289,8 @@
       {
         "id": "d5-2",
         "level": "expand",
-        "ko": "나 오늘까지 이거 끝내기로 되어 있어.",
+        "feeling_cue": "마감에 묶인 일",
+        "ko_prompt": "나 오늘까지 이거 끝내기로 되어 있어.",
         "target_en": "I'm supposed to finish this by today.",
         "native_alt": "I'm supposed to wrap this up today.",
         "hint": "마감 룰에 묶여 있는 상태",
@@ -275,7 +299,8 @@
       {
         "id": "d5-3",
         "level": "natural",
-        "ko": "원래 거기 들어가면 안 돼.",
+        "feeling_cue": "규칙상 안 되는 일",
+        "ko_prompt": "원래 거기 들어가면 안 돼.",
         "target_en": "We're not supposed to go in there.",
         "native_alt": "We really shouldn't be in there.",
         "hint": "규칙상 금지된 느낌",
@@ -291,9 +316,11 @@
   },
   {
     "day": 6,
+    "phaseId": "phase3",
     "phase": "Phase 3. 실전 체화",
     "title": "'뭐 ~인 것도 아니잖아' 하며 가볍게 선 긋기",
     "target_pattern": "It's not like",
+    "feelingKey": "not_like",
     "briefing": {
       "core_feeling": "상대의 과한 걱정이나 오해를 툭 받아치며 '에이, 그런 그림 아니야'라고 쿨하게 선을 긋는 미드 단골 패턴입니다.",
       "metaphor": "손을 가볍게 내저으며 '그 정도까진 아니지' 하는 표정.",
@@ -315,7 +342,8 @@
       {
         "id": "d6-1",
         "level": "core",
-        "ko": "뭐 큰일 난 것도 아니잖아.",
+        "feeling_cue": "그 정도는 아님",
+        "ko_prompt": "뭐 큰일 난 것도 아니잖아.",
         "target_en": "It's not like it's a big deal.",
         "native_alt": "Not like it's the end of the world.",
         "hint": "그 정도로 심각한 그림은 아니다",
@@ -324,7 +352,8 @@
       {
         "id": "d6-2",
         "level": "expand",
-        "ko": "내가 거기 매일 가는 것도 아니잖아.",
+        "feeling_cue": "매일은 아님",
+        "ko_prompt": "내가 거기 매일 가는 것도 아니잖아.",
         "target_en": "It's not like I go there every day.",
         "native_alt": "It's not like I live there or anything.",
         "hint": "매일 가는 그런 사람 아니다",
@@ -333,7 +362,8 @@
       {
         "id": "d6-3",
         "level": "natural",
-        "ko": "우리가 다시 못 볼 것도 아니잖아.",
+        "feeling_cue": "영영 이별은 아님",
+        "ko_prompt": "우리가 다시 못 볼 것도 아니잖아.",
         "target_en": "It's not like we'll never see each other again.",
         "native_alt": "It's not like it's goodbye forever.",
         "hint": "영원한 이별 같은 그림은 아니다",
@@ -349,9 +379,11 @@
   },
   {
     "day": 7,
+    "phaseId": "phase3",
     "phase": "Phase 3. 실전 체화",
     "title": "상상으로 살짝 비켜서 부드럽게 조언하기",
     "target_pattern": "If I were you, I'd",
+    "feelingKey": "if_i_were_you",
     "briefing": {
       "core_feeling": "'너 ~해(명령)' 대신 '내가 너인 상상의 세계라면 난 이렇게 할 거야'라고 한 발 물러서서 세련되게 조언하는 감각입니다.",
       "metaphor": "직접 운전대를 잡지 않고 조수석에서 슬쩍 팁을 건네는 느낌.",
@@ -373,7 +405,8 @@
       {
         "id": "d7-1",
         "level": "core",
-        "ko": "내가 너라면 그거 안 살 거야.",
+        "feeling_cue": "나라면 안 살 듯",
+        "ko_prompt": "내가 너라면 그거 안 살 거야.",
         "target_en": "If I were you, I wouldn't buy it.",
         "native_alt": "I'd skip it if I were you.",
         "hint": "상상의 내가 선택하는 행동",
@@ -382,7 +415,8 @@
       {
         "id": "d7-2",
         "level": "expand",
-        "ko": "내가 너라면 일단 자고 내일 생각할래.",
+        "feeling_cue": "나라면 하루 자고",
+        "ko_prompt": "내가 너라면 일단 자고 내일 생각할래.",
         "target_en": "If I were you, I'd sleep on it.",
         "native_alt": "Just sleep on it, that's what I'd do.",
         "hint": "하룻밤 자며 고민을 미루는 관용 표현",
@@ -391,7 +425,8 @@
       {
         "id": "d7-3",
         "level": "natural",
-        "ko": "내가 너라면 너무 신경 안 쓸 거야.",
+        "feeling_cue": "나라면 넘길 듯",
+        "ko_prompt": "내가 너라면 너무 신경 안 쓸 거야.",
         "target_en": "If I were you, I wouldn't worry about it.",
         "native_alt": "If it were me, I'd just brush it off.",
         "hint": "불필요한 걱정을 내려놓는 조언",

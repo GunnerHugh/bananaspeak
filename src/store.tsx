@@ -58,13 +58,9 @@ function useStoreValue() {
       setState((s) => (s.passedReviews.includes(id) ? s : { ...s, passedReviews: [...s.passedReviews, id] })),
     [],
   );
-  const setVideo = useCallback(
-    (day: number, url: string) => setState((s) => ({ ...s, videos: { ...s.videos, [day]: url } })),
-    [],
-  );
   const resetProgress = useCallback(() => setState((s) => ({ ...initialState, settings: s.settings })), []);
 
-  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeDay, passReview, setVideo, resetProgress };
+  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeDay, passReview, resetProgress };
 }
 
 const StoreContext = createContext<ReturnType<typeof useStoreValue> | null>(null);

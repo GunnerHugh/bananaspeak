@@ -1,11 +1,14 @@
+import { Volume2 } from 'lucide-react';
+import { getFeelingByKey } from '../data/feelingMap';
 import { sameSentence } from '../lib/patterns';
-import type { TutorResponse } from '../types';
+import type { FeelingKey, TutorResponse } from '../types';
 import RetryRow from './RetryRow';
 import { After, Before } from './WordDiff';
 
 /** 교정 카드. 맞은 문장이라도 더 자연스러운 표현이 있으면 그 부분만 보여 줍니다. */
 export default function CorrectionCard({ r }: { r: TutorResponse }) {
   const fixed = !r.is_correct;
+  const [used] = r.matched_patterns;
   const upgraded = !sameSentence(r.corrected, r.native_upgrade);
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -22,15 +25,20 @@ export default function CorrectionCard({ r }: { r: TutorResponse }) {
         </div>
       )}
       <div className="bg-banana-soft px-4 py-3">
-        <p className="text-xs font-bold">{fixed ? '원어민은 이렇게' : '더 자연스럽게'}</p>
+        <p className="text-xs font-bold">{fixed ? '원어민은 이렇게 툭 던져요' : '더 자연스럽게'}</p>
         <p lang="en" className="mt-0.5 text-lg font-extrabold leading-snug">
           {fixed && !upgraded ? <After said={r.user_original} fixed={r.native_upgrade} /> : r.native_upgrade}
         </p>
+        {r.speaking_tip && (
+          <p className="mt-2 flex gap-2 text-[0.9375rem] leading-relaxed">
+            <Volume2 size={17} className="mt-1 shrink-0" aria-hidden /> {r.speaking_tip}
+          </p>
+        )}
         <RetryRow key={r.native_upgrade} text={r.native_upgrade} accept={[r.corrected]} />
       </div>
       <div className="space-y-2 px-4 py-3 text-[0.9375rem] leading-relaxed">
+        {fixed && used && <p className="font-bold">{getFeelingByKey(used as FeelingKey).cueBadge}</p>}
         <p>{r.korean_explanation}</p>
-        {r.speaking_tip && <p className="text-sub"><b className="text-ink">발음 팁</b> {r.speaking_tip}</p>}
       </div>
     </div>
   );

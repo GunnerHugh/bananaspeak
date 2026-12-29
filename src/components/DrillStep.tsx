@@ -1,16 +1,19 @@
-import { CircleCheck, Mic, Pencil } from 'lucide-react';
+import { CircleCheck, Mic, Pencil, Volume2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { closest, diffWords } from '../lib/diff';
 import { sameSentence, usesPattern } from '../lib/patterns';
 import { buzz } from '../lib/speech';
 import { useStore } from '../store';
-import type { Drill, Lesson } from '../types';
+import type { DrillItem, DrillLevel, PlayableLesson } from '../types';
 import SpeakInput, { type SpeakInputHandle } from './SpeakInput';
 import { SpeedButtons } from './ui';
 import { DrillDiff } from './WordDiff';
 
-const LEVEL = { core: '핵심', expand: '확장', natural: '실전' };
-const HINTS = ['느낌 힌트', '첫 덩어리', '정답 듣기'] as const;
+const LEVEL_BADGE: Record<DrillLevel, { label: string; style: string }> = {
+  core: { label: 'Core · 뼈대', style: 'bg-slate-100 text-slate-700 border-slate-200' },
+  expand: { label: 'Expand · 확장', style: 'bg-sky-100 text-sky-800 border-sky-200' },
+  natural: { label: 'Natural · 원어민 압축', style: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+};
 
 /** 정답의 앞 2~3단어. 짧은 문장은 2단어만 보여 줍니다. */
 function firstChunk(sentence: string) {
@@ -18,24 +21,25 @@ function firstChunk(sentence: string) {
   return `${words.slice(0, words.length > 5 ? 3 : 2).join(' ')} …`;
 }
 
-function Answer({ drill }: { drill: Drill }) {
+function Answer({ drill }: { drill: DrillItem }) {
   return (
-    <div className="divide-y divide-line">
-      {[{ label: '모범 문장', en: drill.target_en, tip: drill.speaking_tip }, { label: '원어민은 이렇게도', en: drill.native_alt, tip: '' }].map((a) => (
-        <div key={a.label} className="py-3 first:pt-0 last:pb-0">
-          <p className="text-sm text-sub">{a.label}</p>
-          <p lang="en" className="mt-0.5 text-lg font-bold">{a.en}</p>
-          {a.tip && <p className="mt-1 text-[0.9375rem] leading-relaxed">{a.tip}</p>}
-          <div className="mt-2 flex flex-wrap gap-2"><SpeedButtons text={a.en} /></div>
-        </div>
-      ))}
+    <div className="mt-3 rounded-xl border border-line bg-leaf-soft p-4">
+      <p lang="en" className="text-lg font-bold">{drill.target_en}</p>
+      <div className="mt-2 flex flex-wrap gap-2"><SpeedButtons text={drill.target_en} /></div>
+      <p className="mt-3 text-sm text-leaf">원어민 압축</p>
+      <p lang="en" className="font-bold">{drill.native_alt}</p>
+      <div className="mt-2 flex flex-wrap gap-2"><SpeedButtons text={drill.native_alt} /></div>
+      <p className="mt-3 flex gap-2 leading-relaxed">
+        <Volume2 size={18} className="mt-1 shrink-0" aria-hidden /> {drill.speaking_tip}
+      </p>
     </div>
   );
 }
 
-export default function DrillStep({ lesson, index, onNext }: { lesson: Lesson; index: number; onNext: () => void }) {
+export default function DrillStep({ lesson, index, onNext }: { lesson: PlayableLesson; index: number; onNext: () => void }) {
   const { addSentence } = useStore();
   const drill = lesson.drills[index];
+  const badge = LEVEL_BADGE[drill.level];
   const [text, setText] = useState('');
   const [result, setResult] = useState<'idle' | 'miss' | 'pass'>('idle');
   const [hint, setHint] = useState(0);
@@ -60,9 +64,30 @@ export default function DrillStep({ lesson, index, onNext }: { lesson: Lesson; i
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        <p className="font-bold text-sub">{index + 1} / {lesson.drills.length} {LEVEL[drill.level]}</p>
-        <h1 className="mt-2 text-2xl font-extrabold leading-snug tracking-tight">{drill.ko}</h1>
-        <p className="mt-3 inline-block rounded-xl bg-banana-soft px-3 py-1.5 font-bold">{lesson.target_pattern}</p>
+        <div className="card">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${badge.style}`}>{badge.label}</span>
+            <span className="rounded-full bg-banana-soft px-2.5 py-0.5 text-xs font-bold text-banana-deep">{drill.feeling_cue}</span>
+            <span className="ml-auto text-sm font-bold tabular-nums text-sub">{index + 1} / {lesson.drills.length}</span>
+          </div>
+          <h1 className="mt-3 text-2xl font-extrabold leading-snug tracking-tight">{drill.ko_prompt}</h1>
+          <p className="mt-1.5 text-sub">느낌 힌트: {drill.hint}</p>
+          <p className="mt-1 text-sm font-bold">{lesson.target_pattern}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(['첫 덩어리 보기', '정답 & 소리 팁 보기'] as const).map((label, i) => (
+              <button
+                key={label}
+                onClick={() => setHint(hint === i + 1 ? 0 : i + 1)}
+                aria-pressed={hint === i + 1}
+                className={`btn flex-1 border px-3 text-sm ${hint === i + 1 ? 'border-ink bg-ground' : 'border-edge bg-surface'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {hint === 1 && <p lang="en" className="mt-3 rounded-xl bg-ground px-4 py-3 text-lg font-bold">{firstChunk(drill.target_en)}</p>}
+          {hint === 2 && <Answer drill={drill} />}
+        </div>
 
         <div aria-live="polite" className="mt-4 empty:hidden">
           {result !== 'idle' && (
@@ -79,26 +104,6 @@ export default function DrillStep({ lesson, index, onNext }: { lesson: Lesson; i
             </div>
           )}
         </div>
-
-        <div className="card mt-4">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-ground p-1" role="group" aria-label="힌트 단계">
-            {HINTS.map((label, i) => (
-              <button
-                key={label}
-                onClick={() => setHint(i)}
-                aria-pressed={hint === i}
-                className={`press min-h-12 rounded-lg px-1 text-sm font-bold ${hint === i ? 'bg-surface shadow-sm' : 'text-sub'}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-3">
-            {hint === 0 && <p>{drill.hint}</p>}
-            {hint === 1 && <p lang="en" className="text-lg font-bold">{firstChunk(drill.target_en)}</p>}
-            {hint === 2 && <Answer drill={drill} />}
-          </div>
-        </div>
       </div>
 
       {result !== 'idle' && (
@@ -107,11 +112,10 @@ export default function DrillStep({ lesson, index, onNext }: { lesson: Lesson; i
             <button className="btn-line flex-1 px-2" onClick={() => input.current?.edit()}><Pencil size={18} aria-hidden /> 글자 고치기</button>
             <button className={`${result === 'miss' ? 'btn-main' : 'btn-line'} flex-1 px-2`} onClick={retry}><Mic size={18} aria-hidden /> 다시 말하기</button>
           </div>
-          {result === 'pass' && (
-            <button autoFocus className="btn-main mt-2 w-full" onClick={onNext}>
-              {index + 1 < lesson.drills.length ? '다음 문장' : '롤플레잉 시작'}
-            </button>
-          )}
+          {/* 음성 인식이 계속 틀려도 막히지 않도록 못 맞힌 문장도 넘어갈 수 있습니다. */}
+          <button autoFocus={result === 'pass'} className={`${result === 'pass' ? 'btn-main' : 'btn text-sub'} mt-2 w-full`} onClick={onNext}>
+            {result === 'miss' && '넘어가기: '}{index + 1 < lesson.drills.length ? '다음 문장' : '롤플레잉 시작'}
+          </button>
           <div className="h-3" />
         </div>
       )}

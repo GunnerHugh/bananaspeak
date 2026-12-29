@@ -1,25 +1,31 @@
-export interface TutorResponse {
-  is_correct: boolean;
-  pattern_used: boolean;
-  user_original: string;
-  corrected: string;
-  native_upgrade: string;
-  error_type: 'none' | 'grammar' | 'nuance' | 'konglish' | 'stt_likely';
-  korean_explanation: string;
-  speaking_tip: string;
-  tutor_reply: string;
-  tutor_reply_ko: string;
-  /** 이번 문장에서 쓴 패턴의 key. 하나라도 있으면 pattern_used도 true입니다. */
-  matched_patterns: string[];
-  /** native_upgrade의 한글 뜻. 복습 카드 앞면에 씁니다. (체험 모드에서는 없을 수 있음) */
-  meaning_ko?: string;
-}
+export type PhaseId = 'phase1' | 'phase2' | 'phase3';
 
-export interface TutorRequest {
-  user_transcript: string;
-  target_pattern: string;
-  scenario: string;
-  mission_count: number;
+export type DrillLevel = 'core' | 'expand' | 'natural';
+
+export type FeelingKey =
+  | 'have_pp'
+  | 'pp_tag'
+  | 'would_have'
+  | 'feel_like'
+  | 'used_to'
+  | 'supposed_to'
+  | 'not_like'
+  | 'if_i_were_you';
+
+/** 문장에서 직접 찾아내는 패턴. pp_tag는 다른 패턴을 돕는 감각이라 따로 세지 않습니다. */
+export type PatternKey = Exclude<FeelingKey, 'pp_tag'>;
+
+export interface FeelingEntry {
+  key: FeelingKey;
+  pattern: string;
+  /** 예: "완료 상태 보유", "상상 채널 ON" */
+  cueBadge: string;
+  /** 한 줄 감각 정의 (문법 용어 0%) */
+  coreFeeling: string;
+  /** 1초 만에 그려지는 비유 */
+  metaphor: string;
+  /** 대표 연음/축약 소리 팁 */
+  soundRule: string;
 }
 
 export interface Line {
@@ -27,39 +33,37 @@ export interface Line {
   ko: string;
 }
 
-export interface Drill {
+export interface BriefingExample extends Line {
+  tip: string;
+}
+
+export interface DrillItem {
   id: string;
-  level: 'core' | 'expand' | 'natural';
-  ko: string;
+  level: DrillLevel;
+  feeling_cue: string;
+  ko_prompt: string;
   target_en: string;
   native_alt: string;
   hint: string;
   speaking_tip: string;
 }
 
-export type PatternKey =
-  | 'have_pp' | 'feel_like' | 'would_have' | 'used_to' | 'supposed_to' | 'not_like' | 'if_i_were_you';
-
-/** 정규화된 소문자 문장에서 패턴 사용을 판별. 정규식 또는 같은 모양의 객체 */
-export interface Matcher {
-  test(normalized: string): boolean;
-}
-
 /** curriculum.json 한 레슨의 모양 */
-export interface Curriculum {
+export interface Lesson {
   day: number;
+  phaseId: PhaseId;
   phase: string;
   title: string;
   target_pattern: string;
+  feelingKey: FeelingKey;
   briefing: {
     core_feeling: string;
     metaphor: string;
-    examples: (Line & { tip: string })[];
+    examples: BriefingExample[];
     /** 비워 두면 레슨 화면에서 사용자가 직접 링크를 넣을 수 있습니다. */
-    youtube_clip_url: string;
+    youtube_clip_url?: string;
   };
-  /** 원본 JSON은 한글 문장을 ko 또는 ko_prompt로 적습니다. */
-  drills: (Omit<Drill, 'ko'> & { ko?: string; ko_prompt?: string })[];
+  drills: DrillItem[];
   roleplay: {
     scenario: string;
     starter_message: string;
@@ -68,12 +72,48 @@ export interface Curriculum {
   };
 }
 
-export interface Lesson extends Curriculum {
-  key: PatternKey;
+/** 정규화된 소문자 문장에서 패턴 사용을 판별. 정규식 또는 같은 모양의 객체 */
+export interface Matcher {
+  test(normalized: string): boolean;
+}
+
+/** 화면에서 쓰는 레슨: JSON 내용에 판별식과 체험 모드 대사를 더한 것 */
+export interface PlayableLesson extends Lesson {
+  feelingKey: PatternKey;
   match: Matcher;
-  drills: Drill[];
   /** 체험(Mock) 모드에서 차례대로 쓰는 튜터 답변 */
   mockReplies: Line[];
+}
+
+export type ErrorType = 'none' | 'grammar' | 'nuance' | 'konglish' | 'stt_likely';
+
+export interface TutorResponse {
+  is_correct: boolean;
+  /** matched_patterns가 하나라도 있으면 true */
+  pattern_used: boolean;
+  /** 이번 문장에서 쓴 패턴의 key */
+  matched_patterns: string[];
+  user_original: string;
+  corrected: string;
+  native_upgrade: string;
+  error_type: ErrorType;
+  korean_explanation: string;
+  speaking_tip: string;
+  tutor_reply: string;
+  tutor_reply_ko: string;
+  /** native_upgrade의 한글 뜻. 복습 카드 앞면에 씁니다. (체험 모드에서는 없을 수 있음) */
+  meaning_ko?: string;
+}
+
+export interface TutorRequest {
+  user_transcript: string;
+  target_pattern: string;
+  /** 레슨의 감각 */
+  feeling_key?: FeelingKey;
+  scenario: string;
+  mission_count: number;
+  /** 보스전 멀티 패턴 체크용 */
+  target_pattern_keys?: string[];
 }
 
 /** reviewMissions.json 한 보스전의 모양 */

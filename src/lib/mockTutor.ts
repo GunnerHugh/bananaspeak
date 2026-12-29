@@ -1,5 +1,6 @@
 import curriculum from '../data/curriculum.json';
-import type { Curriculum, Line, MissionPattern, PatternKey, TutorRequest, TutorResponse } from '../types';
+import { getFeelingByKey } from '../data/feelingMap';
+import type { Lesson, Line, MissionPattern, PatternKey, TutorRequest, TutorResponse } from '../types';
 import { ADV, PP, sameSentence, usesPattern } from './patterns';
 
 /*
@@ -92,10 +93,10 @@ function fixFor(key: PatternKey, text: string): Fix | null {
 
 /** 교재에 있는 문장이면 한글 뜻을 찾아 줍니다. 그 밖의 문장은 체험 모드가 번역할 수 없습니다. */
 function knownMeaning(sentence: string): string | undefined {
-  for (const { drills, briefing } of curriculum as Curriculum[]) {
+  for (const { drills, briefing } of curriculum as Lesson[]) {
     const drill = drills.find((d) => sameSentence(d.target_en, sentence) || sameSentence(d.native_alt, sentence));
     const line = briefing.examples.find((e) => sameSentence(e.en, sentence));
-    const ko = drill?.ko ?? drill?.ko_prompt ?? line?.ko;
+    const ko = drill?.ko_prompt ?? line?.ko;
     if (ko) return ko;
   }
 }
@@ -136,8 +137,8 @@ export function mockTutor(
     korean_explanation:
       fix?.why ??
       (hits.length
-        ? `좋아요! ${hits.map((p) => p.pattern).join(', ')} 느낌이 잘 살아 있어요.`
-        : `이번엔 배운 패턴을 넣어 말해볼까요? 예: ${patterns[0].sample}`),
+        ? `딱 원하는 그림이 살아났어요! '${getFeelingByKey(hits[0].key).cueBadge}' 감각을 바로 툭 던졌네요.`
+        : `뜻은 통해요! 이번엔 '${getFeelingByKey(patterns[0].key).cueBadge}' 감각을 살려볼까요? 예: ${patterns[0].sample}`),
     speaking_tip: (hits[0] ?? patterns[0]).tip,
     tutor_reply: reply.en,
     tutor_reply_ko: reply.ko,

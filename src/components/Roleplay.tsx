@@ -194,6 +194,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
         target_pattern: remaining.map((p) => p.pattern).join(' | '),
         scenario: mission.scenario,
         mission_count: used.length,
+        ...(mission.distinct ? { target_pattern_keys: remaining.map((p) => p.key) } : { feeling_key: mission.patterns[0].key }),
       },
       {
         apiKey,
