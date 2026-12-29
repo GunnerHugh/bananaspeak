@@ -1,0 +1,105 @@
+import { BookOpen, House, Settings } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import BossPlayer from './components/BossPlayer';
+import { FeedbackProvider, useFeedback } from './components/Feedback';
+import Home from './components/Home';
+import LessonPlayer from './components/LessonPlayer';
+import Notebook from './components/Notebook';
+import SettingsModal from './components/SettingsModal';
+import SettingsPanel from './components/SettingsPanel';
+import { StoreProvider } from './store';
+import type { Lesson, Review } from './types';
+
+const TABS = [
+  { id: 'home', label: '홈', icon: House },
+  { id: 'notes', label: '오답노트', icon: BookOpen },
+  { id: 'settings', label: '설정', icon: Settings },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
+function Shell() {
+  const { snack } = useFeedback();
+  const [tab, setTab] = useState<Tab>('home');
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  const scroll = useRef<Record<Tab, number>>({ home: 0, notes: 0, settings: 0 });
+
+  // 탭을 오가도 보던 위치를 유지합니다.
+  useLayoutEffect(() => {
+    main.current?.scrollTo(0, scroll.current[tab]);
+  }, [tab]);
+
+  const select = (next: Tab) => {
+    if (next === tab) main.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    setTab(next);
+  };
+  const start = (open: () => void) => {
+    snack(null);
+    scroll.current.home = 0;
+    open();
+  };
+
+  return (
+    <div className="px-safe mx-auto flex h-dvh max-w-md flex-col overflow-hidden bg-surface sm:shadow-xl">
+      {lesson ? (
+        <LessonPlayer key={lesson.day} lesson={lesson} onClose={() => setLesson(null)} />
+      ) : review ? (
+        <BossPlayer key={review.id} review={review} onClose={() => setReview(null)} />
+      ) : (
+        <>
+          <main
+            ref={main}
+            onScroll={(e) => { scroll.current[tab] = e.currentTarget.scrollTop; }}
+            className="pt-safe min-h-0 flex-1 overflow-y-auto"
+          >
+            {tab === 'home' && (
+              <Home
+                onStart={(l) => start(() => setLesson(l))}
+                onBoss={(r) => start(() => setReview(r))}
+                onSettings={() => setSettingsOpen(true)}
+              />
+            )}
+            {tab === 'notes' && <Notebook onGoHome={() => setTab('home')} />}
+            {tab === 'settings' && (
+              <div className="px-5">
+                <h1 className="flex min-h-16 items-center text-xl font-extrabold">설정</h1>
+                <SettingsPanel />
+              </div>
+            )}
+          </main>
+          <nav aria-label="주요 화면" className="pb-safe grid shrink-0 grid-cols-3 border-t border-line bg-surface">
+            {TABS.map(({ id, label, icon: Icon }) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => select(id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 py-1.5 text-xs font-semibold ${active ? 'text-ink' : 'text-sub'}`}
+                >
+                  <span className={`grid h-8 w-14 place-items-center rounded-full transition ${active ? 'bg-banana text-banana-on' : ''}`}>
+                    <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
+                  </span>
+                  {label}
+                </button>
+              );
+            })}
+          </nav>
+        </>
+      )}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <FeedbackProvider>
+        <Shell />
+      </FeedbackProvider>
+    </StoreProvider>
+  );
+}

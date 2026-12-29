@@ -1,0 +1,72 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lessonMission } from '../data/lessons';
+import { stopSpeaking } from '../lib/speech';
+import { useStore } from '../store';
+import type { Lesson, TutorResponse } from '../types';
+import Briefing from './Briefing';
+import DrillStep from './DrillStep';
+import { useFeedback } from './Feedback';
+import PlayerHeader from './PlayerHeader';
+import Report from './Report';
+import Roleplay, { type RoleplayResult } from './Roleplay';
+
+type Step = 'briefing' | 'drill' | 'roleplay' | 'report';
+const STEP_LABEL: Record<Step, string> = { briefing: '원리 브리핑', drill: '스피킹 드릴', roleplay: 'AI 롤플레잉', report: '리포트' };
+
+export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
+  const { completeDay } = useStore();
+  const { confirm } = useFeedback();
+  const mission = useMemo(() => lessonMission(lesson), [lesson]);
+  const [step, setStep] = useState<Step>('briefing');
+  const [drill, setDrill] = useState(0);
+  const [count, setCount] = useState(0);
+  const [turns, setTurns] = useState<TutorResponse[]>([]);
+
+  useEffect(() => stopSpeaking, [step]);
+
+  const finish = useCallback(
+    (result: RoleplayResult) => {
+      setTurns(result.turns);
+      completeDay(lesson.day);
+      setStep('report');
+    },
+    [completeDay, lesson.day],
+  );
+
+  const drills = lesson.drills.length;
+  const total = 1 + drills + mission.finishAt;
+  const done = { briefing: 0, drill: 1 + drill, roleplay: 1 + drills + count, report: total }[step];
+
+  const close = async () => {
+    const midway = step === 'drill' || step === 'roleplay';
+    const ok =
+      !midway ||
+      (await confirm({ title: '레슨을 그만할까요?', body: '다음에 이 레슨을 처음부터 다시 시작해요. 오답노트와 불꽃은 그대로 남아요.', action: '나가기' }));
+    if (ok) onClose();
+  };
+
+  return (
+    <main className="pt-safe flex min-h-0 flex-1 flex-col">
+      <PlayerHeader label={STEP_LABEL[step]} done={done} total={total} onClose={close} />
+      {step === 'briefing' && <Briefing lesson={lesson} onNext={() => setStep('drill')} />}
+      {step === 'drill' && (
+        <DrillStep
+          key={drill}
+          lesson={lesson}
+          index={drill}
+          onNext={() => (drill + 1 < drills ? setDrill(drill + 1) : setStep('roleplay'))}
+        />
+      )}
+      {step === 'roleplay' && <Roleplay mission={mission} onProgress={setCount} onFinish={finish} />}
+      {step === 'report' && (
+        <Report
+          eyebrow={`Day ${lesson.day} 완료`}
+          title={lesson.target_pattern}
+          summary={`이제 입에 붙기 시작했어요. 드릴 ${drills}문장과 대화 ${turns.length}문장을 말했어요.`}
+          turns={turns}
+          onClose={onClose}
+        />
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,75 @@
+import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useStore } from '../store';
+import { useFeedback } from './Feedback';
+import { SwitchRow } from './ui';
+
+/** 설정 내용. '설정' 탭 화면과 톱니바퀴 시트가 함께 씁니다. */
+export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
+  const { state, setSettings, resetProgress } = useStore();
+  const { confirm } = useFeedback();
+  const { apiKey, quiet, slowVoice, autoVoice } = state.settings;
+  const [draft, setDraft] = useState(apiKey);
+  const [visible, setVisible] = useState(false);
+  const dirty = draft.trim() !== apiKey;
+
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
+
+  const deleteKey = async () => {
+    const ok = await confirm({ title: 'API 키를 삭제할까요?', body: '다시 쓰려면 키를 새로 입력해야 해요. 그동안은 체험 모드로 동작해요.', action: '삭제' });
+    if (!ok) return;
+    setDraft('');
+    setSettings({ apiKey: '' });
+  };
+  const reset = async () => {
+    const ok = await confirm({ title: '학습 기록을 초기화할까요?', body: '진도, 불꽃, 오답노트, 저장한 영상 링크가 모두 지워지고 되돌릴 수 없어요.', action: '초기화' });
+    if (ok) resetProgress();
+  };
+
+  return (
+    <>
+      <div className="divide-y divide-line border-y border-line">
+        <SwitchRow label="조용한 모드" description="마이크 대신 타이핑하고, 튜터 목소리도 자동으로 나오지 않아요" checked={quiet} onChange={(v) => setSettings({ quiet: v })} />
+        <SwitchRow label="튜터 목소리 자동 재생" description="꺼도 스피커 버튼으로 들을 수 있어요" checked={autoVoice} onChange={(v) => setSettings({ autoVoice: v })} />
+        <SwitchRow label="발음 천천히 듣기" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
+      </div>
+
+      <form
+        className="mt-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSettings({ apiKey: draft.trim() });
+        }}
+      >
+        <label htmlFor="api-key" className="font-bold">OpenAI API 키</label>
+        <p id="api-key-help" className="mb-3 mt-1 text-sm text-sub">
+          {apiKey ? 'AI 튜터(gpt-4o-mini)를 사용해요.' : '키가 없으면 체험 모드로 동작해요. 자주 하는 패턴 실수만 고쳐줘요.'}
+        </p>
+        <div className="flex items-center rounded-2xl border border-edge focus-within:border-ink">
+          <input
+            id="api-key"
+            type={visible ? 'text' : 'password'}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="sk-..."
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby="api-key-help"
+            className="h-12 min-w-0 flex-1 rounded-2xl bg-transparent px-4 text-base outline-none"
+          />
+          <button type="button" className="icon-btn" onClick={() => setVisible(!visible)} aria-label={visible ? '키 숨기기' : '키 보기'}>
+            {visible ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+          </button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="btn-main flex-1" disabled={!dirty}>{apiKey && !dirty ? '저장됨' : '저장'}</button>
+          {apiKey && <button type="button" className="btn-line" onClick={deleteKey}>키 삭제</button>}
+        </div>
+        <p className="mt-3 text-sm text-sub">키는 이 브라우저에만 저장되고 OpenAI로만 전송돼요. 공용 기기에서는 입력하지 마세요.</p>
+      </form>
+
+      <button className="press my-6 min-h-12 font-bold text-coral" onClick={reset}>학습 기록 초기화</button>
+    </>
+  );
+}
