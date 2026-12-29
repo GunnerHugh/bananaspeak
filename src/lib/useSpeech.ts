@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadCapability, type Dictation } from './claude';
+import { listenLocally, useEar } from './ear';
 import { stopSpeaking } from './speech';
 
 /* 영어 말하기 인식 (STT) */
@@ -59,6 +60,8 @@ const SILENCE_MS = 1800;
 const NOTHING_HEARD_MS = 10_000;
 /** 멈춘 뒤에도 브라우저가 끝났다고 알려주지 않으면 직접 마무리합니다. */
 const STOP_GRACE_MS = 1500;
+/** 기기 안에서 받아 적을 때는 느린 기기도 기다려 줍니다. */
+const LOCAL_GRACE_MS = 20_000;
 /** 시작하자마자 이유 없이 끝나면 한 번만 다시 켭니다. (아이폰에서 소리 재생 직후 자주 생김) */
 const QUICK_END_MS = 1000;
 
@@ -69,6 +72,10 @@ interface Session {
   stop(): void;
   cancel(): void;
 }
+
+/** 이번에 말소리가 처음 들린 시각. 기기 안에서 인식할 때만 압니다. */
+let voiceAt: number | null = null;
+export const voiceStartedAt = () => voiceAt;
 
 /** 화면에 마이크가 여럿이어도(대화, 따라 말하기) 한 번에 하나만 켭니다. */
 let active: Session | null = null;
@@ -84,6 +91,8 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
   const [dictation, setDictation] = useState<Dictation | null>(null);
+  const earKind = useEar().kind;
+  const local = earKind === 'ready' || earKind === 'waking';
   const session = useRef<Session | null>(null);
   const handlers = useRef({ onText, onDone, handsFree });
   handlers.current = { onText, onDone, handsFree };
@@ -96,9 +105,10 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
 
   const start = useCallback(() => {
     const Ctor = getRecognition();
-    if (session.current || (!dictation && !Ctor)) return;
+    if (session.current || (!dictation && !local && !Ctor)) return;
     active?.cancel();
     stopSpeaking(); // 튜터 목소리가 마이크에 섞이지 않도록
+    voiceAt = null;
     setError('');
     setPhase('starting');
 
@@ -127,7 +137,8 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     const stop = () => {
       if (finished || grace) return;
       clearTimeout(silence);
-      grace = setTimeout(() => finish(NOT_HEARD), STOP_GRACE_MS);
+      // 끝났다는 신호가 없으면 직접 끊습니다. 그대로 두면 다음 번 마이크가 열리지 않습니다.
+      grace = setTimeout(() => { drop(); finish(NOT_HEARD); }, local ? LOCAL_GRACE_MS : STOP_GRACE_MS);
       setPhase('finishing');
       halt();
     };
@@ -175,6 +186,24 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
       return;
     }
 
+    if (local) {
+      const mic = listenLocally({
+        onStart: listening,
+        onVoice: () => { voiceAt = Date.now() - 250; clearTimeout(silence); },
+        onText: (text) => {
+          if (finished) return;
+          heard = text;
+          handlers.current.onText(text);
+        },
+        onSilence: () => { if (handlers.current.handsFree) stop(); },
+        onFull: stop,
+        onEnd: (reason) => finish(reason ? (ERRORS[reason] ?? FAILED) : NOT_HEARD),
+      });
+      halt = mic.stop;
+      drop = mic.cancel;
+      return;
+    }
+
     const listen = (retried: boolean) => {
       const rec = new Ctor!();
       const openedAt = Date.now();
@@ -206,7 +235,7 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
       }
     };
     listen(false);
-  }, [dictation]);
+  }, [dictation, local]);
 
   const stop = useCallback(() => session.current?.stop(), []);
 
@@ -220,5 +249,5 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     };
   }, []);
 
-  return { supported: dictation !== null || Boolean(getRecognition()), phase, error, start, stop };
+  return { supported: dictation !== null || local || Boolean(getRecognition()), phase, error, start, stop };
 }

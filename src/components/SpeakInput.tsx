@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { useSpeaking } from '../lib/speech';
 import { useSpeechInput } from '../lib/useSpeech';
 import { useStore } from '../store';
+import EarOffer from './EarOffer';
 import VoiceWave, { type VoiceState } from './VoiceWave';
 
 interface Props {
@@ -124,6 +125,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
       <p role="status" className="min-h-3 pb-2 text-center text-sm text-coral">
         {mic.error || (!quiet && !mic.supported ? '이 브라우저는 음성 인식을 지원하지 않아 타이핑으로 진행해요.' : '')}
       </p>
+      {!quiet && !active && <EarOffer failed={mic.error !== '' || !mic.supported} />}
     </div>
   );
 });

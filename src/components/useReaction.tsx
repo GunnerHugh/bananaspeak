@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { voiceStartedAt } from '../lib/useSpeech';
 
 /** 음성 인식이 첫 글자를 돌려주기까지 걸리는 대략의 시간. 반응 시간에서 뺍니다. */
 const STT_LAG_MS = 700;
@@ -11,7 +12,9 @@ export function useReaction(seconds: number, typing: boolean) {
   const start = useCallback(() => { setStartedAt(Date.now()); setTook(null); }, []);
   const reset = useCallback(() => { setStartedAt(0); setTook(null); }, []);
   const heard = (text: string) => {
-    if (startedAt && text) setTook((t) => t ?? Math.max(100, Date.now() - startedAt - (typing ? 0 : STT_LAG_MS)));
+    if (!startedAt || !text) return;
+    const began = typing ? Date.now() : (voiceStartedAt() ?? Date.now() - STT_LAG_MS);
+    setTook((t) => t ?? Math.max(100, began - startedAt));
   };
   const bar = (
     <div className="mt-3 h-2 overflow-hidden rounded-full bg-ground ring-1 ring-inset ring-edge" aria-hidden>

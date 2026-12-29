@@ -5,6 +5,7 @@ import { buzz } from '../lib/speech';
 import { useSpeechInput } from '../lib/useSpeech';
 import { useStore } from '../store';
 import { SpeedButtons } from './ui';
+import EarOffer from './EarOffer';
 import VoiceWave from './VoiceWave';
 import { DrillDiff } from './WordDiff';
 
@@ -80,7 +81,7 @@ export default function RetryRow({ text, accept = [], blind = false }: { text: s
             {said && !blind && <p lang="en" className="text-center">{said}</p>}
           </div>
         )}
-        {!active && mic.error && <p className="mt-2 text-sm text-coral">{mic.error}</p>}
+        {!active && mic.error && <><p className="mt-2 text-sm text-coral">{mic.error}</p><EarOffer failed /></>}
         {!active && missed && (
           <div className="mt-3">
             <p className="mb-1 text-sm font-bold">조금만 더! {blind ? '한 번 더 듣고 따라 해보세요.' : '표시된 말을 챙겨보세요.'}</p>

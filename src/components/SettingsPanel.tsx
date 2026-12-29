@@ -4,6 +4,7 @@ import { KEY_PREFIX } from '../lib/aiTutor';
 import { IN_CLAUDE, useHasTutor } from '../lib/claude';
 import { useStore } from '../store';
 import { useFeedback } from './Feedback';
+import EarSetting from './EarSetting';
 import { SwitchRow } from './ui';
 
 const GOALS = [10, 20, 30];
@@ -39,6 +40,7 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
         <SwitchRow label="튜터 목소리 자동 재생" description="꺼도 스피커 버튼으로 들을 수 있어요" checked={autoVoice} onChange={(v) => setSettings({ autoVoice: v })} />
         <SwitchRow label="튜터 말 천천히 듣기" description="0.8배 속도로 읽어요" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
         <SwitchRow label="말 멈추면 자동으로 보내기" description={handsFree ? '1.8초 조용하면 끝내고 바로 보내요' : '마이크를 다시 눌러 끝내고, 대화에서는 고친 뒤 보내요'} checked={handsFree} onChange={(v) => setSettings({ handsFree: v })} />
+        <EarSetting />
         {!IN_CLAUDE && <SwitchRow label="어두운 화면" checked={dark} onChange={(v) => setSettings({ dark: v })} />}
       </div>
 

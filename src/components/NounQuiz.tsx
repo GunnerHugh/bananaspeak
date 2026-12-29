@@ -47,7 +47,7 @@ export default function NounQuiz({ onClose, backLabel }: { onClose: () => void; 
         </Finish>
       ) : (
         <>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+          <div tabIndex={0} role="region" aria-label="문제" className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
             <h1 className="text-center font-bold text-sub">잘라도 같은 성질인가요?</h1>
             <div
               className="mt-3 touch-pan-y select-none rounded-3xl border border-line bg-surface px-5 py-10 text-center"

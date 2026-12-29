@@ -26,6 +26,10 @@ npm run preview  # 빌드 결과 확인 (PWA 포함)
 - 영어: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), 목소리 `af_heart`
 - 한국어: [Supertonic 3](https://github.com/supertone-inc/supertonic)
 
+### 앱에 든 음성 인식
+
+아이폰 사파리의 음성 인식은 두 번째부터 무음만 받는 버그가 있습니다([WebKit 326069](https://github.com/WebKit/WebKit/pull/84786)). 그래서 받겠다고 한 기기에서는 직접 녹음해 [Moonshine tiny](https://github.com/moonshine-ai/moonshine)(영어 모델은 MIT, `public/ear/LICENSE.txt`)로 받아 적습니다. `onnxruntime-web`으로 기기 안에서 돌아가고 녹음은 밖으로 나가지 않습니다. 모델 파일을 바꾸면 `src/lib/earFiles.ts`의 `EAR_CACHE` 숫자를 올립니다.
+
 ### 음성 다시 만들기
 
 영어 문장이나 `src/data/talks.ts`를 고쳤을 때만 필요합니다. Python 3.12와 ffmpeg를 준비하고, `work` 폴더에 모델을 받아 둡니다.

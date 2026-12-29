@@ -20,6 +20,8 @@ const singleFile: Plugin = {
         page = page.replace(new RegExp(`<script[^>]*${name}[^>]*></script>`), () => `<script type="module">${code}</script>`);
       } else if (name.endsWith('.css')) {
         page = page.replace(new RegExp(`<link[^>]*${name}[^>]*>`), () => `<style>${file.source}</style>`);
+      } else if (/earWorker|\.wasm$/.test(name)) {
+        // 앱에 든 음성 인식은 웹에서만 씁니다. Claude 안에서는 Claude 받아쓰기를 씁니다.
       } else continue;
       delete bundle[name];
     }
@@ -31,7 +33,9 @@ const pwa = VitePWA({
   registerType: 'autoUpdate',
   includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'voice/*.mp3'],
   // 말 강의는 용량이 커서, 한 번 들은 것만 저장해 두고 오프라인에서 다시 틉니다.
+  // 앱에 든 음성 인식(wasm, ear/)도 받겠다고 할 때만 earWorker가 따로 저장합니다.
   workbox: {
+    globPatterns: ['**/*.{js,css,html}'],
     runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.includes('/talk/'), handler: 'CacheFirst', options: { cacheName: 'talk', expiration: { maxEntries: 40 } } }],
   },
   manifest: {

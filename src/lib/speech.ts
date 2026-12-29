@@ -152,8 +152,9 @@ function synthesize(text: string, rate: number, done: () => void) {
 }
 
 export function stopSpeaking() {
-  player?.pause();
-  if (canSynth) speechSynthesis.cancel();
+  // 이미 조용할 때는 소리 장치를 건드리지 않습니다. (아이폰에서 마이크가 먹통이 되는 계기)
+  if (player && !player.paused) player.pause();
+  if (canSynth && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   if (speaking) setSpeaking(null);
 }
 
