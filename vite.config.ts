@@ -1,31 +1,56 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
-  // 상대 경로라서 하위 폴더(GitHub Pages 등)에 올려도 동작합니다.
-  base: './',
-  plugins: [
-    react(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      manifest: {
-        name: '바나나스픽 BananaSpeak',
-        short_name: 'BananaSpeak',
-        description: '문법 용어 없이 감각으로 익히는 영어 스피킹',
-        lang: 'ko',
-        start_url: '.',
-        scope: '.',
-        display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#ffffff',
-        icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-      },
-    }),
-  ],
+const SEARCH =
+  'BananaSpeak, a Korean-language app for practising spoken English. Seven short lessons each teach one pattern with a picture-like explanation, say-it-aloud drills and a roleplay chat where Claude replies and corrects each sentence, plus review rounds and a notebook of corrections. Similar to Speak or Duolingo.';
+
+/** claude.ai에 올릴 때는 스크립트와 스타일을 index.html 한 파일에 담습니다. */
+const singleFile: Plugin = {
+  name: 'single-file',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const html = bundle['index.html'];
+    if (html?.type !== 'asset') return;
+    let page = String(html.source).replace(/\s*<link rel="(?:icon|apple-touch-icon)"[^>]*>/g, '');
+    page = page.replace(/<\/title>/, () => `</title>\n    <meta name="claude:search" content="${SEARCH}" />`);
+    for (const [name, file] of Object.entries(bundle)) {
+      if (file.type === 'chunk') {
+        const code = file.code.replace(/<\/script/gi, '<\\/script');
+        page = page.replace(new RegExp(`<script[^>]*${name}[^>]*></script>`), () => `<script type="module">${code}</script>`);
+      } else if (name.endsWith('.css')) {
+        page = page.replace(new RegExp(`<link[^>]*${name}[^>]*>`), () => `<style>${file.source}</style>`);
+      } else continue;
+      delete bundle[name];
+    }
+    html.source = page;
+  },
+};
+
+const pwa = VitePWA({
+  registerType: 'autoUpdate',
+  includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+  manifest: {
+    name: '바나나스픽 BananaSpeak',
+    short_name: 'BananaSpeak',
+    description: '문법 용어 없이 감각으로 익히는 영어 스피킹',
+    lang: 'ko',
+    start_url: '.',
+    scope: '.',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
+    icons: [
+      { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
 });
+
+export default defineConfig(({ mode }) =>
+  mode === 'artifact'
+    ? { base: './', publicDir: false, build: { outDir: 'dist-claude' }, plugins: [react(), singleFile] }
+    : // 상대 경로라서 하위 폴더(GitHub Pages 등)에 올려도 동작합니다.
+      { base: './', plugins: [react(), pwa] },
+);

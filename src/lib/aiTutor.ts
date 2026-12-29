@@ -1,8 +1,10 @@
 import type { Line, MissionPattern, Nudge, PatternKey, TutorRequest, TutorResponse } from '../types';
+import { blockSample, IN_CLAUDE, loadCapability, sampleBlocked } from './claude';
 import { mockTutor } from './mockTutor';
 
-export const MODEL = 'gpt-4o-mini';
-const TIMEOUT_MS = 20_000;
+export const MODEL = 'claude-opus-5-6';
+export const KEY_PREFIX = 'sk-ant-';
+const TIMEOUT_MS = 45_000;
 
 export const SYSTEM_PROMPT = `You are an encouraging, sharp, and intuitive English speaking tutor designed for Korean learners.
 Your teaching philosophy combines two core principles:
@@ -73,8 +75,8 @@ export interface AskOptions {
 
 class TutorError extends Error {}
 
-export function parseTutorResponse(raw: string, transcript: string): TutorResponse {
-  const data = JSON.parse(raw) as Record<string, unknown>;
+export function parseTutorResponse(value: unknown, transcript: string): TutorResponse {
+  const data = value as Record<string, unknown> | null;
   const valid =
     data !== null &&
     typeof data === 'object' &&
@@ -86,34 +88,69 @@ export function parseTutorResponse(raw: string, transcript: string): TutorRespon
   return { ...(data as unknown as TutorResponse), user_original: transcript };
 }
 
-async function callOpenAI(req: TutorRequest, { apiKey, recent, missionGoal, nudge }: AskOptions): Promise<TutorResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+const userInput = (req: TutorRequest, { recent, missionGoal, nudge }: AskOptions) =>
+  JSON.stringify({ ...req, mission_goal: missionGoal, recent_conversation: recent, next_nudge: nudge });
+
+/** 웹 버전: 사용자가 넣은 Claude API 키로 직접 호출합니다. */
+async function callApi(req: TutorRequest, opts: AskOptions): Promise<TutorResponse> {
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  // 키는 사용자 본인 것이고 이 브라우저에만 있으므로 브라우저 호출을 허용합니다.
+  const client = new Anthropic({ apiKey: opts.apiKey, dangerouslyAllowBrowser: true, timeout: TIMEOUT_MS, maxRetries: 1 });
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.6,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: JSON.stringify({ ...req, mission_goal: missionGoal, recent_conversation: recent, next_nudge: nudge }) },
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: { name: 'tutor_response', strict: true, schema: RESPONSE_SCHEMA },
-        },
-      }),
+    const message = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: userInput(req, opts) }],
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: RESPONSE_SCHEMA } },
     });
-    if (res.status === 401) throw new TutorError('API 키가 올바르지 않아요. 설정에서 확인해 주세요.');
-    if (res.status === 429) throw new TutorError('OpenAI 사용 한도나 잔액을 확인해 주세요.');
-    if (!res.ok) throw new TutorError(`OpenAI 오류가 났어요 (${res.status}).`);
-    const body = await res.json();
-    return parseTutorResponse(body.choices?.[0]?.message?.content ?? '', req.user_transcript);
-  } finally {
-    clearTimeout(timer);
+    if (message.stop_reason === 'refusal') throw new TutorError('이 문장에는 Claude가 답하지 않았어요.');
+    if (message.stop_reason !== 'end_turn') throw new TutorError('AI 답변이 중간에 끊겼어요.');
+    const text = message.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    return parseTutorResponse(readJson(text), req.user_transcript);
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new TutorError('API 키가 올바르지 않아요. 설정에서 확인해 주세요.');
+    if (e instanceof Anthropic.PermissionDeniedError) throw new TutorError('이 API 키로는 Claude를 쓸 수 없어요.');
+    if (e instanceof Anthropic.RateLimitError) throw new TutorError('Claude 사용 한도를 넘었어요. 잠시 뒤 다시 해보세요.');
+    if (e instanceof Anthropic.BadRequestError) throw new TutorError('Claude가 요청을 받지 않았어요. Console에서 크레딧 잔액을 확인해 주세요.');
+    if (e instanceof Anthropic.APIConnectionError) throw new TutorError('네트워크 연결이 불안정해요.');
+    if (e instanceof Anthropic.APIError) throw new TutorError(`Claude 오류가 났어요 (${e.status}).`);
+    throw e;
+  }
+}
+
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new TutorError('AI 답변 형식이 올바르지 않아요.');
+  }
+}
+
+const SAMPLE_ERRORS: Record<string, string> = {
+  not_granted: 'Claude 사용을 허용하지 않아 체험 모드로 진행해요.',
+  sampling_disabled: '이 계정에서는 Claude를 쓸 수 없어 체험 모드로 진행해요.',
+  rate_limited: 'Claude 사용 한도에 걸렸어요. 잠시 뒤 다시 해보세요.',
+  session_expired: 'Claude에 다시 로그인해 주세요.',
+  refused: '이 문장에는 Claude가 답하지 않았어요.',
+  invalid_json: 'AI 답변 형식이 올바르지 않아요.',
+};
+
+/** Claude 버전: 보는 사람의 Claude 계정으로 물어봅니다. null이면 여기서는 쓸 수 없습니다. */
+async function callSample(req: TutorRequest, opts: AskOptions): Promise<TutorResponse | null> {
+  const sample = sampleBlocked() ? null : await loadCapability('sample');
+  if (!sample) return null;
+  try {
+    const shape = `Reply with only one JSON object with exactly these keys: ${RESPONSE_SCHEMA.required.join(', ')}. is_correct and pattern_used are booleans; the rest are strings.`;
+    const data = await sample.json(`${SYSTEM_PROMPT}\n${shape}\n\n### Input\n${userInput(req, opts)}`, { cache: false, effort: 'low' });
+    return parseTutorResponse(data, req.user_transcript);
+  } catch (e) {
+    if (e instanceof TutorError) throw e;
+    const code = (e as { code?: string } | null)?.code ?? '';
+    if (code === 'not_granted' || code === 'sampling_disabled') blockSample();
+    throw new TutorError(SAMPLE_ERRORS[code] ?? 'Claude에 연결하지 못했어요.');
   }
 }
 
@@ -125,12 +162,11 @@ export interface TutorResult {
 
 export async function askTutor(req: TutorRequest, opts: AskOptions): Promise<TutorResult> {
   const mock = () => mockTutor(req, opts.patterns, opts.mockReply);
-  if (!opts.apiKey) {
+  try {
+    const response = IN_CLAUDE ? await callSample(req, opts) : opts.apiKey ? await callApi(req, opts) : null;
+    if (response) return { response };
     await new Promise((r) => setTimeout(r, 500));
     return { response: mock() };
-  }
-  try {
-    return { response: await callOpenAI(req, opts) };
   } catch (e) {
     const reason = e instanceof TutorError ? e.message : '네트워크 연결이 불안정해요.';
     return { response: mock(), fallbackReason: `${reason} 이번 답변은 체험 모드로 대신했어요.` };

@@ -4,7 +4,8 @@ import { REVIEWS, reviewMission } from '../data/reviews';
 import { askTutor } from './aiTutor';
 import { mockTutor } from './mockTutor';
 import { usesPattern } from './patterns';
-import { countSentence, currentStreak, initialState } from './storage';
+import { joinTranscripts } from './speech';
+import { countSentence, currentStreak, initialState, mergeStates } from './storage';
 import { toEmbedUrl } from './youtube';
 
 const ask = (day: number, text: string) => {
@@ -89,20 +90,20 @@ describe('불꽃', () => {
   });
 });
 
-describe('OpenAI 연동', () => {
+describe('Claude API 연동', () => {
   afterEach(() => vi.unstubAllGlobals());
   const lesson = LESSONS[0];
   const req = { user_transcript: 'I have been there', target_pattern: 'have + PP', scenario: 's', mission_count: 1 };
-  const opts = { apiKey: 'k', recent: [], missionGoal: 3, patterns: lessonMission(lesson).patterns, mockReply: () => lesson.mockReplies[0] };
+  const opts = { apiKey: 'sk-ant-k', recent: [], missionGoal: 3, patterns: lessonMission(lesson).patterns, mockReply: () => lesson.mockReplies[0] };
   const reply = { ...mockTutor(req, opts.patterns, opts.mockReply), tutor_reply: 'from ai' };
-  const stub = (status: number, content: string) =>
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status })));
+  const stub = (status: number, content: string, stop = 'end_turn') =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ type: 'message', role: 'assistant', stop_reason: stop, content: [{ type: 'text', text: content }] }), { status, headers: { 'content-type': 'application/json' } })));
 
   it('정상 응답을 그대로 쓴다', async () => {
     stub(200, JSON.stringify(reply));
     expect(await askTutor(req, opts)).toEqual({ response: reply });
   });
-  it.each([[401, '{}', 'API 키'], [429, '{}', '한도'], [200, '{"is_correct":true}', '형식'], [200, 'oops', '네트워크']])(
+  it.each([[401, '{}', 'API 키'], [429, '{}', '한도'], [200, '{"is_correct":true}', '형식'], [200, 'oops', '형식'], [400, '{}', '크레딧'], [500, '{}', '500']])(
     '%i / %s 이면 체험 모드로 대체한다',
     async (status, content, message) => {
       stub(status, content);
@@ -111,6 +112,18 @@ describe('OpenAI 연동', () => {
       expect(r.response.tutor_reply).toBe(lesson.mockReplies[0].en);
     },
   );
+});
+
+it('인식 조각이 겹쳐 와도 한 문장으로 합친다', () => {
+  expect(joinTranscripts(["I've", "I've already", "I've already seen it"])).toBe("I've already seen it");
+  expect(joinTranscripts([' I have never', ' been  there '])).toBe('I have never been there');
+  expect(joinTranscripts([])).toBe('');
+});
+
+it('두 기기의 기록을 합친다', () => {
+  const mine = { ...initialState, completedDays: [2], streak: { count: 1, lastDate: '2026-03-02' } };
+  const theirs = { ...initialState, completedDays: [1, 2], streak: { count: 5, lastDate: '2026-03-02' }, today: { date: '2026-03-02', count: 3 } };
+  expect(mergeStates(mine, theirs)).toMatchObject({ completedDays: [1, 2], streak: { count: 5 }, today: { count: 3 } });
 });
 
 it('유튜브 링크만 임베드한다', () => {

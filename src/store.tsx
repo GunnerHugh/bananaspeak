@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useCloudSync } from './lib/cloud';
 import { countSentence, initialState, loadState, saveState } from './lib/storage';
 import type { AppState, NoteCard, TutorResponse } from './types';
 
 function useStoreValue() {
   const [state, setState] = useState<AppState>(loadState);
   useEffect(() => saveState(state), [state]);
+  useCloudSync(state, setState);
 
   const setSettings = useCallback(
     (patch: Partial<AppState['settings']>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),

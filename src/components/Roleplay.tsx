@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { askTutor, CLOSING } from '../lib/aiTutor';
+import { useHasTutor } from '../lib/claude';
 import { usesPattern } from '../lib/patterns';
 import { buzz, speak } from '../lib/speech';
 import { useStore } from '../store';
@@ -143,6 +144,7 @@ interface Props {
 export default function Roleplay({ mission, onProgress, onFinish }: Props) {
   const { state, addSentence, addCard } = useStore();
   const { apiKey, quiet, slowVoice, autoVoice } = state.settings;
+  const hasTutor = useHasTutor(apiKey);
   const readAloud = autoVoice && !quiet;
   const [messages, setMessages] = useState<Message[]>([{ kind: 'tutor', line: mission.opening }]);
   const [turns, setTurns] = useState<TutorResponse[]>([]);
@@ -251,7 +253,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
       >
         <p className="text-center text-sm text-sub">
           {mission.scenario}
-          {!apiKey && <span className="block">체험 모드: 준비된 답변으로 대화해요</span>}
+          {!hasTutor && <span className="block">체험 모드: 준비된 답변으로 대화해요</span>}
         </p>
         {messages.map((m, i) => {
           if (m.kind === 'tutor') return <TutorBubble key={i} line={m.line} />;

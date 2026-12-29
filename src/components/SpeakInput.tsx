@@ -17,8 +17,11 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
   const [typing, setTyping] = useState(false);
   const mic = useSpeechInput(onChange, submitOnSpeechEnd ? onSubmit : undefined);
   const showMic = !quiet && mic.supported;
-  const showField = !showMic || typing || value !== '' || mic.listening;
-  const canSubmit = value.trim() !== '' && !disabled && !mic.listening;
+  const active = mic.phase !== 'idle';
+  const showField = !showMic || typing || value !== '' || active || mic.error !== '';
+  const canSubmit = value.trim() !== '' && !disabled && !active;
+  const hint =
+    mic.phase === 'starting' ? '마이크 켜는 중' : active ? '다 말하면 눌러요' : canSubmit && !submitOnSpeechEnd ? '맞으면 보내기' : '누르고 말해요';
   const submit = () => canSubmit && onSubmit(value.trim());
 
   return (
@@ -37,11 +40,11 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
               }
             }}
             autoFocus={quiet || typing}
-            readOnly={mic.listening}
+            readOnly={active}
             autoCapitalize="sentences"
             autoCorrect="off"
             spellCheck={false}
-            placeholder={mic.listening ? '듣고 있어요...' : '영어로 입력하세요'}
+            placeholder={mic.phase === 'listening' ? '듣고 있어요...' : active ? '잠시만요...' : '영어로 입력하세요'}
             aria-label="내 영어 문장"
             className="min-h-12 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-2.5 py-2.5 text-base outline-none"
           />
@@ -70,17 +73,17 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
           </button>
           <button
             type="button"
-            onClick={mic.listening ? mic.stop : mic.start}
+            onClick={active ? mic.stop : mic.start}
             disabled={disabled}
-            aria-label={mic.listening ? '말하기 끝내기' : '눌러서 말하기'}
+            aria-label={active ? '말하기 끝내기' : '눌러서 말하기'}
             className={`grid press h-[min(4.5rem,96px)] w-[min(4.5rem,96px)] place-items-center rounded-full disabled:opacity-[.38] ${
-              mic.listening ? 'listening bg-coral text-surface' : 'bg-banana text-banana-on'
+              mic.phase === 'listening' ? 'listening bg-coral text-surface' : active ? 'bg-ground text-ink' : 'bg-banana text-banana-on'
             }`}
           >
-            {mic.listening ? <Square size={26} className="fill-current" aria-hidden /> : <Mic size={32} aria-hidden />}
+            {active ? <Square size={26} className="fill-current" aria-hidden /> : <Mic size={32} aria-hidden />}
           </button>
           <span className="justify-self-center text-center text-sm text-sub" aria-hidden>
-            {mic.listening ? '다 말하면 눌러요' : '누르고 말해요'}
+            {hint}
           </span>
         </div>
       )}

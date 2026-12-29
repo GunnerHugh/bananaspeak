@@ -1,5 +1,6 @@
 import { ExternalLink, Video } from 'lucide-react';
 import { useState } from 'react';
+import { IN_CLAUDE } from '../lib/claude';
 import { toEmbedUrl } from '../lib/youtube';
 import { useStore } from '../store';
 import type { Lesson } from '../types';
@@ -51,14 +52,14 @@ function VideoSlot({ lesson }: { lesson: Lesson }) {
 
   return (
     <div>
-      <iframe
+      {!IN_CLAUDE && <iframe
         src={embed}
         title={`${lesson.target_pattern} 참고 영상`}
         className="aspect-video w-full rounded-2xl bg-ground"
         allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         referrerPolicy="strict-origin-when-cross-origin"
         loading="lazy"
-      />
+      />}
       <div className="flex justify-between text-sm font-bold">
         <a href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center gap-1">
           YouTube에서 열기 <ExternalLink size={15} aria-hidden />

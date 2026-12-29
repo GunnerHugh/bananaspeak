@@ -1,5 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { KEY_PREFIX } from '../lib/aiTutor';
+import { IN_CLAUDE, useHasTutor } from '../lib/claude';
 import { useStore } from '../store';
 import { useFeedback } from './Feedback';
 import { SwitchRow } from './ui';
@@ -11,6 +13,8 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
   const { apiKey, quiet, slowVoice, autoVoice } = state.settings;
   const [draft, setDraft] = useState(apiKey);
   const [visible, setVisible] = useState(false);
+  const [badKey, setBadKey] = useState(false);
+  const hasTutor = useHasTutor(apiKey);
   const dirty = draft.trim() !== apiKey;
 
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
@@ -34,40 +38,57 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
         <SwitchRow label="발음 천천히 듣기" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
       </div>
 
+      {IN_CLAUDE ? (
+        <section className="mt-6">
+          <h2 className="font-bold">AI 튜터</h2>
+          <p className="mt-1 text-sm text-sub">
+            {hasTutor
+              ? '내 Claude 계정으로 답해요. API 키는 필요 없고, 대화한 만큼 Claude 사용량에 포함돼요.'
+              : '지금은 Claude를 쓸 수 없어 체험 모드로 동작해요. 자주 하는 패턴 실수만 고쳐줘요.'}
+          </p>
+        </section>
+      ) : (
       <form
         className="mt-6"
         onSubmit={(e) => {
           e.preventDefault();
-          setSettings({ apiKey: draft.trim() });
+          const key = draft.trim();
+          setBadKey(key !== '' && !key.startsWith(KEY_PREFIX));
+          if (key === '' || key.startsWith(KEY_PREFIX)) setSettings({ apiKey: key });
         }}
       >
-        <label htmlFor="api-key" className="font-bold">OpenAI API 키</label>
+        <label htmlFor="api-key" className="font-bold">Claude API 키</label>
         <p id="api-key-help" className="mb-3 mt-1 text-sm text-sub">
-          {apiKey ? 'AI 튜터(gpt-4o-mini)를 사용해요.' : '키가 없으면 체험 모드로 동작해요. 자주 하는 패턴 실수만 고쳐줘요.'}
+          {apiKey ? 'Claude가 답해요. 쓴 만큼 API 요금이 나가요.' : '키가 없으면 체험 모드로 동작해요. 자주 하는 패턴 실수만 고쳐줘요.'}
         </p>
         <div className="flex items-center rounded-2xl border border-edge focus-within:border-ink">
           <input
             id="api-key"
             type={visible ? 'text' : 'password'}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="sk-..."
+            onChange={(e) => { setDraft(e.target.value); setBadKey(false); }}
+            placeholder="sk-ant-..."
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            aria-describedby="api-key-help"
+            aria-describedby="api-key-help api-key-error"
+            aria-invalid={badKey}
             className="h-12 min-w-0 flex-1 rounded-2xl bg-transparent px-4 text-base outline-none"
           />
           <button type="button" className="icon-btn" onClick={() => setVisible(!visible)} aria-label={visible ? '키 숨기기' : '키 보기'}>
             {visible ? <EyeOff size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
           </button>
         </div>
+        <p id="api-key-error" role="alert" className="mt-2 text-sm text-coral empty:hidden">
+          {badKey && 'Claude API 키는 sk-ant-로 시작해요. platform.claude.com에서 만든 키를 넣어주세요.'}
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn-main flex-1" disabled={!dirty}>{apiKey && !dirty ? '저장됨' : '저장'}</button>
           {apiKey && <button type="button" className="btn-line" onClick={deleteKey}>키 삭제</button>}
         </div>
-        <p className="mt-3 text-sm text-sub">키는 이 브라우저에만 저장되고 OpenAI로만 전송돼요. 공용 기기에서는 입력하지 마세요.</p>
+        <p className="mt-3 text-sm text-sub">키는 이 브라우저에만 저장되고 Anthropic으로만 전송돼요. 공용 기기에서는 입력하지 마세요.</p>
       </form>
+      )}
 
       <button className="press my-6 min-h-12 font-bold text-coral" onClick={reset}>학습 기록 초기화</button>
     </>

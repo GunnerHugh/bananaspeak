@@ -25,7 +25,7 @@
   :root { color-scheme: light dark; }
 
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme='light']) {
       --page: 15 15 13;
       --surface: 27 27 25;
       --ground: 44 44 41;
@@ -41,11 +41,29 @@
       --coral-soft: 74 36 28;
     }
   }
+  /* claude.ai에서 고른 테마 */
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --page: 15 15 13;
+    --surface: 27 27 25;
+    --ground: 44 44 41;
+    --ink: 242 240 233;
+    --sub: 190 187 175;
+    --line: 58 58 54;
+    --edge: 138 137 127;
+    --banana-soft: 62 53 20;
+    --banana-deep: 255 213 46;
+    --leaf: 134 217 175;
+    --leaf-soft: 24 54 42;
+    --coral: 255 168 149;
+    --coral-soft: 74 36 28;
+  }
+  :root[data-theme='light'] { color-scheme: light; }
   @media (prefers-contrast: more) {
     :root { --sub: 58 55 46; --line: 128 129 121; --edge: 58 55 46; }
   }
   @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root { --sub: 225 222 212; --line: 138 137 127; --edge: 225 222 212; }
+    :root:not([data-theme='light']) { --sub: 225 222 212; --line: 138 137 127; --edge: 225 222 212; }
   }
 
   html { -webkit-text-size-adjust: 100%; }

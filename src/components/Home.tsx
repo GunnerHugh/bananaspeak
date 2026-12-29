@@ -1,3 +1,4 @@
+import logo from '../assets/logo.svg?inline';
 import { Check, Crown, Flame, Lock, MessageCircle, Play, Settings, TrainFront } from 'lucide-react';
 import { LESSONS } from '../data/lessons';
 import { REVIEWS } from '../data/reviews';
@@ -18,7 +19,7 @@ export default function Home({ onStart, onBoss, onSettings }: { onStart: (l: Les
   return (
     <div className="px-5 pb-8">
       <header className="flex min-h-16 flex-wrap items-center gap-2">
-        <img src="favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
+        <img src={logo} alt="" className="h-8 w-8 rounded-lg" />
         <h1 className="mr-auto text-lg font-extrabold tracking-tight">BananaSpeak</h1>
         <span className="flex items-center gap-1 font-bold tabular-nums" role="img" aria-label={`연속 학습 ${streak}일`}>
           <Flame size={20} className={streak ? 'fill-banana text-banana-deep' : 'text-sub'} aria-hidden />
