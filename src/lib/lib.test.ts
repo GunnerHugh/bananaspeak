@@ -10,10 +10,14 @@ import { DIAGNOSTICS } from '../data/diagnostics';
 import { SCENES } from '../data/drama';
 import { NOUNS } from '../data/nouns';
 import { HGT_QUIZ, SHORTS, US_EXPRESSIONS } from '../data/shortsSeed';
+import TIMES from '../data/talkTimes.json';
+import { talkFor } from '../data/talks';
 import { remedyFor } from '../data/weakness';
 import { findMistake, findUpgrade, judge, sameVerbCore } from './coach';
 import { VARIATIONS, vary } from './verbs';
 import { PATTERNS, sameSentence, usesPattern } from './patterns';
+import { voiceLines } from '../../scripts/voice-lines';
+import { hasClip, pickVoice, voiceKey } from './speech';
 import { joinTranscripts } from './useSpeech';
 import { diffWords, REPEAT_PASS } from './diff';
 import { dueCards, dueLabel, reviewCard } from './srs';
@@ -323,4 +327,33 @@ it('matched_patterns: 아는 key만 받고, 없는 옛 응답도 읽는다', () 
   const { matched_patterns: _old, ...legacy } = base;
   expect(parseTutorResponse(legacy, 'x', patterns).matched_patterns).toEqual([]);
   expect(parseTutorResponse(legacy, 'x', lessonMission(LESSONS[0]).patterns).matched_patterns).toEqual(['one_verb']);
+});
+
+describe('발음', () => {
+  it('교재 문장은 빠짐없이 음성이 있다 (실패하면 README의 "음성 다시 만들기")', () => {
+    expect(voiceLines().flat().filter((text) => !hasClip(text))).toEqual([]);
+  });
+  it('문장부호는 무시하되 물음표는 구별한다', () => {
+    expect(voiceKey('Okay. So, I’m READY!')).toBe("okay so i'm ready");
+    expect(voiceKey('You drive?')).not.toBe(voiceKey('You drive.'));
+    expect(voiceKey('Same here. Did you eat?')).toBe('same here did you eat?');
+  });
+  it('로봇 음성은 피하고 고품질 음성부터 고른다', () => {
+    const v = (...names: string[]) => names.map((name) => ({ name, lang: 'en-US' }));
+    expect(pickVoice(v('Albert', 'Samantha', 'Ava (Premium)'))?.name).toBe('Ava (Premium)');
+    expect(pickVoice(v('Albert', 'Fred', 'Samantha'))?.name).toBe('Samantha');
+    expect(pickVoice(v('Albert', 'Zarvox'))).toBeUndefined();
+  });
+  it.each(EACH)('Day %i 말 강의가 갖춰져 있다', (day) => {
+    const lines = talkFor(day);
+    const { starts, seconds } = (TIMES as Record<string, { starts: number[]; seconds: number }>)[day];
+    expect(starts).toHaveLength(lines.length);
+    expect(seconds).toBeLessThan(40);
+    expect(lines.filter((l) => l.ko).length).toBeGreaterThanOrEqual(2);
+    for (const l of lines) {
+      if (l.ko) expect(findMistake(l.text), l.text).toBeNull();
+      else expect(l.say).not.toMatch(/[A-Za-z0-9{}|]/); // 한국어 목소리는 한글만 정확히 읽습니다
+      for (const word of FORBIDDEN_GRAMMAR_JARGON) expect(l.text).not.toContain(word);
+    }
+  });
 });

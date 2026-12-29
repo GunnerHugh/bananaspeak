@@ -5,6 +5,7 @@ import { FEELING_MAP } from '../data/feelingMap';
 import { weakKeyOf } from '../data/weakness';
 import { judge } from '../lib/coach';
 import { closest, diffWords } from '../lib/diff';
+import { firstChunk } from '../lib/rhythm';
 import { buzz, NORMAL, speak } from '../lib/speech';
 import { useStore } from '../store';
 import type { DrillItem, DrillLevel, FeelingKey } from '../types';
@@ -21,12 +22,6 @@ const LEVEL_BADGE: Record<DrillLevel, { label: string; style: string }> = {
 };
 const LEVEL_KO: Record<DrillLevel, string> = { core: '뼈대', expand: '확장', natural: '원어민 압축' };
 const REFLEX_SECONDS = 2;
-
-/** 정답의 앞 2~3단어. 짧은 문장은 다 드러나지 않게 1~2단어만 보여 줍니다. */
-function firstChunk(sentence: string) {
-  const words = sentence.split(' ');
-  return words.slice(0, words.length > 5 ? 3 : words.length > 3 ? 2 : 1).join(' ');
-}
 
 /** 말해 본 뒤에 여는 원리와 정답 */
 function Reveal({ drill, feelingKey, zero }: { drill: DrillItem; feelingKey: FeelingKey; zero: boolean }) {

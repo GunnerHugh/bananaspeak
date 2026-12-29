@@ -1,11 +1,12 @@
 import { Check, Square, Volume2 } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { NORMAL, SLOW, speak, stopSpeaking, useSpeaking } from '../lib/speech';
+import { useEffect, type ReactNode } from 'react';
+import { NORMAL, SLOW, preload, speak, stopSpeaking, useSpeaking } from '../lib/speech';
 import { useStore } from '../store';
 
 export function SpeakButton({ text, label }: { text: string; label?: string }) {
   const { state } = useStore();
   const speaking = useSpeaking()?.text === text;
+  useEffect(() => preload(text), [text]);
   return (
     <button
       type="button"
@@ -21,6 +22,7 @@ export function SpeakButton({ text, label }: { text: string; label?: string }) {
 /** 보통 속도와 느린 속도로 듣기 */
 export function SpeedButtons({ text, label }: { text: string; /** 글자를 숨길 때 읽어 줄 이름 */ label?: string }) {
   const now = useSpeaking();
+  useEffect(() => preload(text), [text]);
   return (
     <>
       {[NORMAL, SLOW].map((rate) => {

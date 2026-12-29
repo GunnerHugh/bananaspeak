@@ -29,7 +29,11 @@ const singleFile: Plugin = {
 
 const pwa = VitePWA({
   registerType: 'autoUpdate',
-  includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+  includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'voice/*.mp3'],
+  // 말 강의는 용량이 커서, 한 번 들은 것만 저장해 두고 오프라인에서 다시 틉니다.
+  workbox: {
+    runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.includes('/talk/'), handler: 'CacheFirst', options: { cacheName: 'talk', expiration: { maxEntries: 40 } } }],
+  },
   manifest: {
     name: '바나나스픽 BananaSpeak',
     short_name: 'BananaSpeak',

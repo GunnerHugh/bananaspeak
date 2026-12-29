@@ -7,6 +7,7 @@ import type { FeelingKey, Lesson } from '../types';
 import Beats from './Beats';
 import FeelingCard from './FeelingCards';
 import Picture from './Picture';
+import TalkPlayer from './TalkPlayer';
 import { SpeedButtons, SwitchRow } from './ui';
 
 /** 레슨과 짝이 되는 빠른 훈련 */
@@ -37,6 +38,7 @@ export default function BriefingStep({ lesson, onNext, onTrain }: Props) {
             <span className="min-w-0"><b className="block">워밍업: 최근 레슨 누적 복습</b><span className="block text-sm text-sub">최대 10개 레슨 표현 랜덤 5문장</span></span>
           </button>
         )}
+        <TalkPlayer key={lesson.day} day={lesson.day} />
         <div className="card p-5">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-banana-soft px-3 py-1 text-sm font-bold text-banana-deep">
             <Sparkles size={15} className="shrink-0" aria-hidden /> 30초 감각 스냅샷 · {feeling.cueBadge}

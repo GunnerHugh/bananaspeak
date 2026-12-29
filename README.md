@@ -19,6 +19,28 @@ npm run preview  # 빌드 결과 확인 (PWA 포함)
 - 색은 `src/index.css`의 역할 토큰으로 관리하며 시스템의 라이트/다크/고대비 설정을 따릅니다. 항상 밝게 쓰려면 그 파일의 `prefers-color-scheme: dark` 블록 두 개와 `index.html`의 다크 `theme-color`를 지우고 `color-scheme`을 `light`로 바꾸세요.
 - AI 프롬프트와 JSON 스키마는 `src/lib/aiTutor.ts`에 있습니다.
 
+## 음성
+
+교재 문장은 미리 만든 음성(`public/voice`)으로, 레슨을 여는 말 강의는 `public/talk`로 들려줍니다. AI가 그때그때 지어낸 문장만 기기의 목소리로 읽습니다.
+
+- 영어: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), 목소리 `af_heart`
+- 한국어: [Supertonic 3](https://github.com/supertone-inc/supertonic)
+
+### 음성 다시 만들기
+
+영어 문장이나 `src/data/talks.ts`를 고쳤을 때만 필요합니다. Python 3.12와 ffmpeg를 준비하고, `work` 폴더에 모델을 받아 둡니다.
+
+```bash
+pip install "misaki[en]" kokoro-onnx sherpa-onnx soundfile   # spaCy의 en_core_web_sm도 필요
+npx vite-node scripts/dump-voice-lines.ts work
+python scripts/make-voices.py work/lines.json work/model work/clips 0/1   # 새 문장 만들기
+python scripts/make-voices.py work/lines.json work/model work/clips       # 앱에 넣기
+python scripts/make-talks.py work/talks.json work/supertonic work/clips work/ko 0/1
+python scripts/make-talks.py work/talks.json work/supertonic work/clips work/ko
+```
+
+`work/model`에는 [kokoro-onnx 릴리스](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)의 모델을 `kokoro.onnx`, `voices.bin`으로, `work/supertonic`에는 [sherpa-onnx 릴리스](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)의 `sherpa-onnx-supertonic-3-tts-int8`을 풀어 넣습니다.
+
 ## 배포
 
 `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포합니다.

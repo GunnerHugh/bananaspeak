@@ -243,7 +243,7 @@ export const CURRICULUM: Lesson[] = [
       ['거리 재기', '여기서 얼마나 멀어?', 'How far is it from here?', 'How far is it?', '만능 손잡이에 거리 날 끼우기'],
       ['계획의 방법', '너 집에 어떻게 갈 거야?', 'How are you gonna get home?', 'How are you getting home?', '방법에 앞으로의 계획 붙이기']],
     '여행 다녀온 친구에게 궁금한 것 마구 물어보기', ["I'm back from Spain! Ask me anything!", '나 스페인에서 돌아왔어! 뭐든 물어봐!'],
-    [['It was amazing! What else do you want to know?', '진짜 좋았어! 또 뭐가 궁금해?'], ['About ten days. Any other questions?', '열흘쯤. 다른 질문 있어?'], ['Not cheap, haha. Next question!', '싸진 않았지, 하하. 다음 질문!']]),
+    [['It was amazing! What else do you want to know?', '진짜 좋았어! 또 뭐가 궁금해?'], ['About ten days. Any other questions?', '열흘쯤. 다른 질문 있어?'], ['Not cheap! Next question!', '싸진 않았지, 하하. 다음 질문!']]),
   lesson(27, 3, 'lips_loose', '껌 씹듯 느슨한 입', [side('Wind', 'F는 바람 새기', 'fan'), side('Mic', 'P는 터뜨리기', 'pan')],
     [['Do you remember me?', '나 기억나?'], ["It's nice to finally meet you.", '드디어 만나서 반가워.']],
     [['첫음절 흘리기', '실례합니다, 이 자리 비었나요?', 'Excuse me, is this seat free?', 'Excuse me, is this seat taken?', '앞 소리는 숨만 지나가게'],

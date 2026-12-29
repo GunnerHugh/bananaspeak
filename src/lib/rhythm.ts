@@ -45,3 +45,9 @@ export function rhythmTip(sentence: string): string {
   const schwa = words.find((w) => ['to', 'for', 'of', 'a', 'the', 'can', 'at'].includes(w));
   return schwa ? `${stress} ${schwa}는 '어'에 가깝게 흘려요.` : `${stress} 나머지는 힘을 빼고 한 덩어리로 흘려요.`;
 }
+
+/** 정답의 앞 2~3단어. 짧은 문장은 다 드러나지 않게 1~2단어만 보여 줍니다. */
+export function firstChunk(sentence: string) {
+  const words = sentence.split(' ');
+  return words.slice(0, words.length > 5 ? 3 : words.length > 3 ? 2 : 1).join(' ');
+}
