@@ -5,9 +5,12 @@ import { FeedbackProvider, useFeedback } from './components/Feedback';
 import Home from './components/Home';
 import LessonPlayer from './components/LessonPlayer';
 import Notebook from './components/Notebook';
+import ReviewSession from './components/ReviewSession';
 import SettingsModal from './components/SettingsModal';
 import SettingsPanel from './components/SettingsPanel';
-import { StoreProvider } from './store';
+import { IN_CLAUDE } from './lib/claude';
+import { dueCards } from './lib/srs';
+import { StoreProvider, useStore } from './store';
 import type { Lesson, Review } from './types';
 
 const TABS = [
@@ -18,13 +21,24 @@ const TABS = [
 type Tab = (typeof TABS)[number]['id'];
 
 function Shell() {
+  const { state } = useStore();
   const { snack } = useFeedback();
   const [tab, setTab] = useState<Tab>('home');
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [review, setReview] = useState<Review | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const due = dueCards(state.cards).length;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const scroll = useRef<Record<Tab, number>>({ home: 0, notes: 0, settings: 0 });
+
+  // 기본은 밝은 화면. claude.ai 안에서는 그쪽 테마를 따릅니다.
+  const { dark } = state.settings;
+  useLayoutEffect(() => {
+    if (IN_CLAUDE) return;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f172a' : '#f8fafc');
+  }, [dark]);
 
   // 탭을 오가도 보던 위치를 유지합니다.
   useLayoutEffect(() => {
@@ -42,11 +56,13 @@ function Shell() {
   };
 
   return (
-    <div className="px-safe mx-auto flex h-dvh max-w-md flex-col overflow-hidden bg-surface sm:shadow-xl">
+    <div className="px-safe mx-auto flex h-dvh max-w-md flex-col overflow-hidden bg-page sm:shadow-xl">
       {lesson ? (
         <LessonPlayer key={lesson.day} lesson={lesson} onClose={() => setLesson(null)} />
       ) : review ? (
         <BossPlayer key={review.id} review={review} onClose={() => setReview(null)} />
+      ) : reviewing ? (
+        <ReviewSession onClose={() => setReviewing(false)} />
       ) : (
         <>
           <main
@@ -61,7 +77,7 @@ function Shell() {
                 onSettings={() => setSettingsOpen(true)}
               />
             )}
-            {tab === 'notes' && <Notebook onGoHome={() => setTab('home')} />}
+            {tab === 'notes' && <Notebook onGoHome={() => setTab('home')} onReview={() => { snack(null); setReviewing(true); }} />}
             {tab === 'settings' && (
               <div className="px-5">
                 <h1 className="flex min-h-16 items-center text-xl font-extrabold">설정</h1>
@@ -79,8 +95,11 @@ function Shell() {
                   aria-current={active ? 'page' : undefined}
                   className={`flex min-h-16 flex-col items-center justify-center gap-1 py-1.5 text-xs font-semibold ${active ? 'text-ink' : 'text-sub'}`}
                 >
-                  <span className={`grid h-8 w-14 place-items-center rounded-full transition ${active ? 'bg-banana text-banana-on' : ''}`}>
+                  <span className={`relative grid h-8 w-14 place-items-center rounded-full transition ${active ? 'bg-banana text-banana-on' : ''}`}>
                     <Icon size={22} strokeWidth={active ? 2.6 : 2} aria-hidden />
+                    {id === 'notes' && due > 0 && (
+                      <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-xs font-bold text-surface" aria-label={`오늘 복습 ${due}개`}>{due > 99 ? '99+' : due}</span>
+                    )}
                   </span>
                   {label}
                 </button>

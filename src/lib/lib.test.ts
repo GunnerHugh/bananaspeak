@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LESSONS, lessonMission } from '../data/lessons';
 import { REVIEWS, reviewMission } from '../data/reviews';
-import { askTutor } from './aiTutor';
+import { askTutor, parseTutorResponse } from './aiTutor';
 import { mockTutor } from './mockTutor';
+import type { AppState, NoteCard } from '../types';
 import { usesPattern } from './patterns';
-import { joinTranscripts } from './speech';
-import { countSentence, currentStreak, initialState, mergeStates } from './storage';
+import { joinTranscripts } from './useSpeech';
+import { diffWords, REPEAT_PASS } from './diff';
+import { dueCards, dueLabel, reviewCard } from './srs';
+import { countSentence, currentStreak, initialState, mergeStates, withDefaults } from './storage';
 import { toEmbedUrl } from './youtube';
 
 const ask = (day: number, text: string) => {
@@ -131,4 +134,61 @@ it('유튜브 링크만 임베드한다', () => {
   expect(toEmbedUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ')).toContain('dQw4w9WgXcQ');
   expect(toEmbedUrl('https://evil.com/watch?v=dQw4w9WgXcQ')).toBeNull();
   expect(toEmbedUrl('javascript:alert(1)')).toBeNull();
+});
+
+describe('단어 비교', () => {
+  const ops = (said: string, target: string) => diffWords(said, target).ops.filter((o) => o.type !== 'same').map((o) => `${o.type}:${o.text}`);
+  it('줄임말, 숫자, 대소문자, 문장부호 차이는 같은 말로 본다', () => {
+    expect(ops('i have already seen it', "I've already seen it.")).toEqual([]);
+    expect(ops('I am gonna meet him at 6', "I'm going to meet him at six.")).toEqual([]);
+    expect(ops('I cannot go, I will not', "I can't go. I won't")).toEqual([]);
+  });
+  it('빠진 말과 다르게 한 말을 가려낸다', () => {
+    expect(ops('I already saw it', "I've already seen it.")).toEqual(["missing:'ve", 'extra:saw', 'missing:seen']);
+    expect(ops('', 'Hello there')).toEqual(['missing:Hello', 'missing:there']);
+  });
+  it('따라 말하기는 한 단어쯤 틀려도 통과한다', () => {
+    expect(diffWords("I've never eat there before", "I've never eaten there before").score).toBeGreaterThanOrEqual(REPEAT_PASS);
+    expect(diffWords('I went home', "I've never eaten there before").score).toBeLessThan(REPEAT_PASS);
+  });
+});
+
+describe('간격 반복', () => {
+  const night = new Date(2026, 2, 1, 22).getTime();
+  const card = { ...mockTutor({ user_transcript: 'x', target_pattern: '', scenario: '', mission_count: 0 }, lessonMission(LESSONS[0]).patterns, () => ({ en: '', ko: '' })), id: 'a', source: '', target_pattern: '', createdAt: night, reviewStage: 0, nextReviewAt: night } as NoteCard;
+  it('기억나면 1일, 3일, 7일 뒤, 헷갈리면 바로 다시', () => {
+    let c = card;
+    let now = night;
+    expect(dueCards([c], now)).toHaveLength(1);
+    for (const [stage, days] of [[1, 1], [2, 3], [3, 7], [3, 7]]) {
+      c = reviewCard(c, true, now);
+      expect(c.reviewStage).toBe(stage);
+      expect(c.nextReviewAt).toBe(new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() + days).getTime());
+      expect(dueCards([c], now)).toHaveLength(0);
+      expect(dueLabel(c, now)).toBe(days === 1 ? '내일 복습' : `${days}일 뒤 복습`);
+      now = c.nextReviewAt;
+      expect(dueCards([c], now)).toHaveLength(1);
+    }
+    expect(reviewCard(c, false, now)).toMatchObject({ reviewStage: 0, nextReviewAt: now });
+  });
+});
+
+it('구버전 저장 데이터를 보정한다', () => {
+  const old = { completedDays: [1], cards: [{ id: 'a', user_original: 'x', native_upgrade: 'y', createdAt: 5 }, null, {}], settings: { quiet: true } } as unknown as Partial<AppState>;
+  const s = withDefaults(old);
+  expect(s.cards).toHaveLength(1);
+  expect(s.cards[0]).toMatchObject({ reviewStage: 0, nextReviewAt: 5, matched_patterns: [] });
+  expect(s.settings).toMatchObject({ quiet: true, handsFree: true, dailyGoal: 20, dark: false });
+  expect(withDefaults(null)).toEqual(initialState);
+  expect(withDefaults({ cards: 'broken', completedDays: null } as unknown as Partial<AppState>)).toEqual(initialState);
+});
+
+it('matched_patterns: 아는 key만 받고, 없는 옛 응답도 읽는다', () => {
+  const { patterns } = reviewMission(REVIEWS[0]);
+  const base = mockTutor({ user_transcript: 'I used to work and I feel like resting', target_pattern: '', scenario: '', mission_count: 0 }, patterns, () => ({ en: 'a', ko: 'b' }));
+  expect([...base.matched_patterns].sort()).toEqual(['feel_like', 'used_to']);
+  expect(parseTutorResponse({ ...base, pattern_used: false, matched_patterns: ['used_to', 'hack'] }, 'x', patterns)).toMatchObject({ matched_patterns: ['used_to'], pattern_used: true });
+  const { matched_patterns: _old, ...legacy } = base;
+  expect(parseTutorResponse(legacy, 'x', patterns).matched_patterns).toEqual([]);
+  expect(parseTutorResponse(legacy, 'x', lessonMission(LESSONS[0]).patterns).matched_patterns).toEqual(['have_pp']);
 });

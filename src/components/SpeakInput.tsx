@@ -1,34 +1,69 @@
 import { ArrowUp, Keyboard, Mic, Square } from 'lucide-react';
-import { useState } from 'react';
-import { useSpeechInput } from '../lib/speech';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useSpeaking } from '../lib/speech';
+import { useSpeechInput } from '../lib/useSpeech';
 import { useStore } from '../store';
+import VoiceWave, { type VoiceState } from './VoiceWave';
 
 interface Props {
   value: string;
   onChange: (text: string) => void;
   onSubmit: (text: string) => void;
-  /** 말하기가 끝나자마자 바로 제출 (드릴용). 아니면 수정할 시간을 줍니다. */
+  /** 말하기가 끝나자마자 바로 제출. 아니면 보내기 전에 고칠 수 있습니다. */
   submitOnSpeechEnd?: boolean;
-  disabled?: boolean;
+  /** 튜터가 답을 준비하는 중 */
+  busy?: boolean;
+  /** 결과를 보는 동안 숨기되, 버튼 한 번으로 바로 다시 말할 수 있게 남겨 둡니다. */
+  hidden?: boolean;
+}
+export interface SpeakInputHandle {
+  /** 인식된 문장을 글자로 고치기 */
+  edit(): void;
+  /** 지우고 처음부터 다시 말하기 */
+  retry(): void;
 }
 
-export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEnd, disabled }: Props) {
-  const { quiet } = useStore().state.settings;
+const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
+  { value, onChange, onSubmit, submitOnSpeechEnd, busy = false, hidden = false }, ref,
+) {
+  const { quiet, handsFree } = useStore().state.settings;
   const [typing, setTyping] = useState(false);
-  const mic = useSpeechInput(onChange, submitOnSpeechEnd ? onSubmit : undefined);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const mic = useSpeechInput({ onText: onChange, onDone: submitOnSpeechEnd ? onSubmit : undefined, handsFree });
+  const tutorSpeaking = useSpeaking() !== null;
   const showMic = !quiet && mic.supported;
   const active = mic.phase !== 'idle';
   const showField = !showMic || typing || value !== '' || active || mic.error !== '';
-  const canSubmit = value.trim() !== '' && !disabled && !active;
-  const hint =
-    mic.phase === 'starting' ? '마이크 켜는 중' : active ? '다 말하면 눌러요' : canSubmit && !submitOnSpeechEnd ? '맞으면 보내기' : '누르고 말해요';
+  const canSubmit = value.trim() !== '' && !busy && !active;
   const submit = () => canSubmit && onSubmit(value.trim());
 
+  // 아이폰은 누른 순간에만 키보드와 마이크를 열어 주므로, 화면을 바로 바꾼 뒤 이어서 실행합니다.
+  const type = (text: string) => {
+    flushSync(() => { onChange(text); setTyping(true); });
+    field.current?.focus();
+  };
+  useImperativeHandle(ref, () => ({
+    edit: () => type(value),
+    retry: () => {
+      if (!showMic) return type('');
+      flushSync(() => { onChange(''); setTyping(false); });
+      mic.start();
+    },
+  }));
+
+  const voice: VoiceState =
+    mic.phase === 'starting' || mic.phase === 'listening' ? mic.phase : busy || mic.phase === 'finishing' ? 'analyzing' : tutorSpeaking ? 'speaking' : 'idle';
+  const idle = !showMic ? '' : canSubmit ? '맞으면 보내기를 눌러요' : handsFree ? '누르고 말해요. 멈추면 자동으로 끝나요' : '누르고 말해요. 다 말하면 다시 눌러요';
+
+  if (hidden) return null;
   return (
-    <div className="pb-safe border-t border-line bg-surface px-5 pt-3">
+    <div className="pb-safe border-t border-line bg-surface px-5 pt-2">
+      {(showMic || voice !== 'idle') && <VoiceWave state={voice} idle={idle} />}
       {showField && (
-        <div className="flex items-end gap-2 rounded-2xl border border-edge p-1.5 focus-within:border-ink">
+        <div className="mt-1 flex items-end gap-2 rounded-2xl border border-edge p-1.5 focus-within:border-ink">
           <textarea
+            ref={field}
             lang="en"
             rows={Math.min(3, Math.max(1, Math.ceil(value.length / 34)))}
             value={value}
@@ -44,7 +79,7 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
             autoCapitalize="sentences"
             autoCorrect="off"
             spellCheck={false}
-            placeholder={mic.phase === 'listening' ? '듣고 있어요...' : active ? '잠시만요...' : '영어로 입력하세요'}
+            placeholder={active ? '' : '영어로 입력하세요'}
             aria-label="내 영어 문장"
             className="min-h-12 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-2.5 py-2.5 text-base outline-none"
           />
@@ -61,7 +96,7 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
       )}
 
       {showMic && (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center py-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-2 pt-3">
           <button
             type="button"
             className="icon-btn justify-self-center text-sub"
@@ -74,17 +109,14 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
           <button
             type="button"
             onClick={active ? mic.stop : mic.start}
-            disabled={disabled}
+            disabled={busy}
             aria-label={active ? '말하기 끝내기' : '눌러서 말하기'}
             className={`grid press h-[min(4.5rem,96px)] w-[min(4.5rem,96px)] place-items-center rounded-full disabled:opacity-[.38] ${
-              mic.phase === 'listening' ? 'listening bg-coral text-surface' : active ? 'bg-ground text-ink' : 'bg-banana text-banana-on'
+              mic.phase === 'listening' ? 'listening bg-mint text-banana-on' : active ? 'bg-ground text-ink' : 'bg-banana text-banana-on'
             }`}
           >
             {active ? <Square size={26} className="fill-current" aria-hidden /> : <Mic size={32} aria-hidden />}
           </button>
-          <span className="justify-self-center text-center text-sm text-sub" aria-hidden>
-            {hint}
-          </span>
         </div>
       )}
       <p role="status" className="min-h-3 pb-2 text-center text-sm text-coral">
@@ -92,4 +124,5 @@ export default function SpeakInput({ value, onChange, onSubmit, submitOnSpeechEn
       </p>
     </div>
   );
-}
+});
+export default SpeakInput;

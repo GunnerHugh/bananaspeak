@@ -1,6 +1,8 @@
+import { todayCount } from '../lib/storage';
+import { useStore } from '../store';
 import type { MissionPattern, TutorResponse } from '../types';
 import CorrectionCard from './CorrectionCard';
-import { SpeakButton } from './ui';
+import { GoalBar, SpeakButton } from './ui';
 
 interface Props {
   eyebrow: string;
@@ -15,6 +17,7 @@ interface Props {
 export default function Report({ eyebrow, title, summary, turns, missing = [], onClose }: Props) {
   const fixes = turns.filter((t) => !t.is_correct);
   const good = turns.filter((t) => t.is_correct && t.pattern_used);
+  const { state } = useStore();
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -24,6 +27,9 @@ export default function Report({ eyebrow, title, summary, turns, missing = [], o
             {title}
           </h1>
           <p className="mt-3">{summary}</p>
+        </div>
+        <div className="card mx-5 mt-3 py-0">
+          <GoalBar count={todayCount(state)} goal={state.settings.dailyGoal} />
         </div>
 
         {fixes.length > 0 && (
@@ -65,7 +71,7 @@ export default function Report({ eyebrow, title, summary, turns, missing = [], o
           </section>
         )}
       </div>
-      <div className="pb-safe border-t border-line px-5 pt-3">
+      <div className="pb-safe border-t border-line bg-surface px-5 pt-3">
         <button className="btn-main mb-3 w-full" onClick={onClose}>홈으로</button>
       </div>
     </>

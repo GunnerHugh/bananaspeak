@@ -1,9 +1,9 @@
-import { Check, ChevronDown, Star } from 'lucide-react';
+import { Check, ChevronDown, Star, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { askTutor, CLOSING } from '../lib/aiTutor';
 import { useHasTutor } from '../lib/claude';
-import { usesPattern } from '../lib/patterns';
-import { buzz, speak } from '../lib/speech';
+import { sameSentence, usesPattern } from '../lib/patterns';
+import { buzz, NORMAL, SLOW, speak, stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
 import type { Line, Mission, PatternKey, TutorResponse } from '../types';
 import CorrectionCard from './CorrectionCard';
@@ -22,7 +22,7 @@ function TutorBubble({ line }: { line: Line }) {
   const [ko, setKo] = useState(false);
   return (
     <div className="flex max-w-[92%] items-start gap-2">
-      <div className="rounded-3xl rounded-tl-md bg-ground px-4 py-3">
+      <div className="rounded-3xl rounded-tl-md border border-line bg-surface px-4 py-3">
         <p lang="en" className="text-[1.0625rem] leading-snug">{line.en}</p>
         {ko && <p className="mt-1.5 text-[0.9375rem] text-sub">{line.ko}</p>}
         <button className="press -mb-3 min-h-12 text-sm font-bold text-sub" onClick={() => setKo(!ko)} aria-expanded={ko}>
@@ -35,22 +35,9 @@ function TutorBubble({ line }: { line: Line }) {
 }
 
 function Feedback({ r }: { r: TutorResponse }) {
-  if (!r.is_correct) return <CorrectionCard r={r} />;
-  const upgraded = r.native_upgrade.trim() !== '' && r.native_upgrade.trim() !== r.user_original.trim();
-  return (
-    <div className="rounded-2xl border border-line px-4 py-3">
-      <p className="text-[0.9375rem] leading-relaxed">{r.korean_explanation}</p>
-      {upgraded && r.pattern_used && (
-        <div className="mt-2 flex items-center gap-3">
-          <p className="flex-1 text-[0.9375rem]">
-            <span className="text-sub">이렇게도 말해요</span>
-            <b lang="en" className="block">{r.native_upgrade}</b>
-          </p>
-          <SpeakButton text={r.native_upgrade} />
-        </div>
-      )}
-    </div>
-  );
+  const upgraded = r.native_upgrade.trim() !== '' && !sameSentence(r.native_upgrade, r.user_original);
+  if (!r.is_correct || (upgraded && r.pattern_used)) return <CorrectionCard r={r} />;
+  return <p className="card text-[0.9375rem] leading-relaxed">{r.korean_explanation}</p>;
 }
 
 function PatternBoard({ mission, used }: { mission: Mission; used: PatternKey[] }) {
@@ -64,15 +51,21 @@ function PatternBoard({ mission, used }: { mission: Mission; used: PatternKey[] 
   return (
     <div className="mx-5 max-h-[45%] shrink-0 overflow-y-auto rounded-2xl bg-banana-soft px-4 py-1.5">
       <div className="flex items-center gap-3">
-        <p className="flex-1 leading-snug">
-          서로 다른 패턴 <b>{mission.passAt}개</b> 쓰기
-        </p>
-        <span className="font-extrabold tabular-nums" aria-label={`${mission.passAt}개 중 ${used.length}개 성공`}>
-          {used.length}/{mission.passAt}
-        </span>
+        <p className="min-w-0 font-extrabold tabular-nums">{used.length} / {mission.finishAt} 클리어</p>
+        <p className="min-w-0 flex-1 text-sm">{mission.passAt < mission.finishAt ? `${mission.passAt}개면 통과` : '모두 써야 통과'}</p>
         <button className="icon-btn -mr-2" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="패턴 목록">
           <ChevronDown size={22} className={open ? 'rotate-180' : ''} aria-hidden />
         </button>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="클리어한 패턴"
+        aria-valuenow={used.length}
+        aria-valuemin={0}
+        aria-valuemax={mission.finishAt}
+        className="mb-2 h-2.5 overflow-hidden rounded-full bg-surface ring-1 ring-inset ring-edge"
+      >
+        <div className="h-full rounded-full bg-mint transition-all duration-500" style={{ width: `${(used.length / mission.finishAt) * 100}%` }} />
       </div>
       {open && (
         <div className="pb-2 pt-1.5">
@@ -85,7 +78,7 @@ function PatternBoard({ mission, used }: { mission: Mission; used: PatternKey[] 
                     onClick={() => { setPicked(picked === p.key ? null : p.key); setShowSample(false); }}
                     aria-pressed={picked === p.key}
                     className={`tall-tap flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-bold ${
-                      done ? 'border-leaf bg-leaf text-surface' : picked === p.key ? 'border-ink bg-surface' : 'border-edge bg-surface'
+                      done ? 'border-mint bg-mint text-banana-on' : picked === p.key ? 'border-ink bg-surface' : 'border-edge bg-surface'
                     }`}
                   >
                     {done && <Check size={14} strokeWidth={3} aria-label="성공" />}
@@ -142,8 +135,9 @@ interface Props {
 }
 
 export default function Roleplay({ mission, onProgress, onFinish }: Props) {
-  const { state, addSentence, addCard } = useStore();
-  const { apiKey, quiet, slowVoice, autoVoice } = state.settings;
+  const { state, setSettings, addSentence, addCard } = useStore();
+  const { apiKey, quiet, slowVoice, autoVoice, handsFree } = state.settings;
+  const rate = slowVoice ? SLOW : NORMAL;
   const hasTutor = useHasTutor(apiKey);
   const readAloud = autoVoice && !quiet;
   const [messages, setMessages] = useState<Message[]>([{ kind: 'tutor', line: mission.opening }]);
@@ -161,7 +155,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
 
   useEffect(() => {
     alive.current = true;
-    if (readAloud) speak(mission.opening.en, slowVoice);
+    if (readAloud) speak(mission.opening.en, rate);
     return () => { alive.current = false; };
     // 첫 진입 때 한 번만 읽어줍니다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -213,9 +207,9 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
     );
     if (!alive.current) return;
 
-    // 보스전은 어떤 패턴인지 직접 가려냅니다. 틀렸어도 시도한 것으로 판정되면 교정 문장으로 확인합니다.
+    // 보스전: 직접 찾은 패턴에 AI가 알려준 패턴(matched_patterns)을 더합니다. 틀렸어도 시도했으면 교정 문장으로 확인합니다.
     const keys = mission.distinct
-      ? [...new Set([...said, ...(r.pattern_used ? matching(r.corrected) : [])])]
+      ? mission.patterns.map((p) => p.key).filter((k) => said.includes(k) || r.matched_patterns.includes(k) || (r.pattern_used && matching(r.corrected).includes(k)))
       : r.pattern_used ? [mission.patterns[0].key] : [];
     const nextUsed = [...used, ...credit(keys)];
     const line = nextUsed.length >= mission.finishAt ? CLOSING : { en: r.tutor_reply, ko: r.tutor_reply_ko };
@@ -231,9 +225,10 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
     if (nextUsed.length > used.length) buzz();
     if (!r.is_correct) {
       const names = mission.patterns.filter((p) => !mission.distinct || keys.includes(p.key)).map((p) => p.pattern);
-      addCard(mission.source, names.join(', ') || '자유 대화', r);
+      const asked = [...messages].reverse().find((m) => m.kind === 'tutor');
+      addCard(mission.source, names.join(', ') || '자유 대화', r, asked?.kind === 'tutor' ? asked.line.ko : undefined);
     }
-    if (readAloud) speak(line.en, slowVoice);
+    if (readAloud) speak(line.en, rate);
     setBusy(false);
   };
 
@@ -255,6 +250,18 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
           {mission.scenario}
           {!hasTutor && <span className="block">체험 모드: 준비된 답변으로 대화해요</span>}
         </p>
+        {!quiet && (
+          <button
+            role="switch"
+            aria-checked={autoVoice}
+            aria-label="튜터 목소리 자동 재생"
+            onClick={() => { if (autoVoice) stopSpeaking(); setSettings({ autoVoice: !autoVoice }); }}
+            className="press mx-auto !mt-0 flex min-h-12 items-center gap-1.5 px-3 text-sm font-bold"
+          >
+            {autoVoice ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
+            튜터 목소리 {autoVoice ? '켜짐' : '꺼짐'}
+          </button>
+        )}
         {messages.map((m, i) => {
           if (m.kind === 'tutor') return <TutorBubble key={i} line={m.line} />;
           if (m.kind === 'feedback') return <Feedback key={i} r={m.r} />;
@@ -266,7 +273,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
           );
         })}
         {busy && (
-          <p className="flex w-fit items-center gap-1.5 rounded-3xl rounded-tl-md bg-ground px-4 py-4">
+          <p className="flex w-fit items-center gap-1.5 rounded-3xl rounded-tl-md border border-line bg-surface px-4 py-4">
             <span className="sr-only">튜터가 답하는 중이에요</span>
             {[0, 1, 2].map((i) => (
               <span key={i} className="thinking h-2 w-2 rounded-full bg-sub" style={{ animationDelay: `${i * 150}ms` }} aria-hidden />
@@ -284,7 +291,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
           </button>
         </div>
       )}
-      {!complete && <SpeakInput value={text} onChange={setText} onSubmit={send} disabled={busy} />}
+      {!complete && <SpeakInput value={text} onChange={setText} onSubmit={send} busy={busy} submitOnSpeechEnd={handsFree} />}
     </>
   );
 }

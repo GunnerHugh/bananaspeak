@@ -6,64 +6,45 @@
   /* 역할 이름으로 된 색. .theme-light는 다크 모드에서도 밝게 두어야 하는 그림 영역용입니다. */
   :root,
   .theme-light {
-    --page: 243 244 241;
+    --page: 248 250 252;
     --surface: 255 255 255;
-    --ground: 243 244 241;
-    --ink: 31 28 20;
-    --sub: 94 90 79;
-    --line: 228 229 225;
-    --edge: 128 129 121;
-    --banana: 255 213 46;
-    --banana-soft: 255 243 191;
-    --banana-deep: 138 103 0;
-    --on-banana: 31 28 20;
-    --leaf: 15 98 62;
-    --leaf-soft: 226 243 234;
-    --coral: 168 48 24;
-    --coral-soft: 253 235 230;
+    --ground: 241 245 249;
+    --ink: 15 23 42;
+    --sub: 71 85 105;
+    --line: 226 232 240;
+    --edge: 100 116 139;
+    --banana: 245 158 11;
+    --banana-soft: 254 243 199;
+    --banana-deep: 146 64 14;
+    --on-banana: 15 23 42;
+    /* 채움은 mint, 흰 바탕 위 글자는 더 진한 leaf (글자 대비 4.5:1) */
+    --mint: 16 185 129;
+    --leaf: 4 120 87;
+    --leaf-soft: 236 253 245;
+    --coral: 185 28 28;
+    --coral-soft: 254 242 242;
   }
-  :root { color-scheme: light dark; }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
-      --page: 15 15 13;
-      --surface: 27 27 25;
-      --ground: 44 44 41;
-      --ink: 242 240 233;
-      --sub: 190 187 175;
-      --line: 58 58 54;
-      --edge: 138 137 127;
-      --banana-soft: 62 53 20;
-      --banana-deep: 255 213 46;
-      --leaf: 134 217 175;
-      --leaf-soft: 24 54 42;
-      --coral: 255 168 149;
-      --coral-soft: 74 36 28;
-    }
-  }
-  /* claude.ai에서 고른 테마 */
+  /* 밝은 화면이 기본입니다. 설정의 '어두운 화면'이나 claude.ai 테마가 data-theme을 바꿉니다. */
+  :root { color-scheme: light; }
   :root[data-theme='dark'] {
     color-scheme: dark;
-    --page: 15 15 13;
-    --surface: 27 27 25;
-    --ground: 44 44 41;
-    --ink: 242 240 233;
-    --sub: 190 187 175;
-    --line: 58 58 54;
-    --edge: 138 137 127;
-    --banana-soft: 62 53 20;
-    --banana-deep: 255 213 46;
-    --leaf: 134 217 175;
-    --leaf-soft: 24 54 42;
-    --coral: 255 168 149;
-    --coral-soft: 74 36 28;
+    --page: 15 23 42;
+    --surface: 30 41 59;
+    --ground: 51 65 85;
+    --ink: 241 245 249;
+    --sub: 203 213 225;
+    --line: 71 85 105;
+    --edge: 148 163 184;
+    --banana-soft: 69 46 14;
+    --banana-deep: 251 191 36;
+    --leaf: 110 231 183;
+    --leaf-soft: 6 60 48;
+    --coral: 252 165 165;
+    --coral-soft: 80 32 40;
   }
-  :root[data-theme='light'] { color-scheme: light; }
   @media (prefers-contrast: more) {
-    :root { --sub: 58 55 46; --line: 128 129 121; --edge: 58 55 46; }
-  }
-  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) { --sub: 225 222 212; --line: 138 137 127; --edge: 225 222 212; }
+    :root { --sub: 51 65 85; --line: 100 116 139; --edge: 51 65 85; }
+    :root[data-theme='dark'] { --sub: 226 232 240; --line: 148 163 184; --edge: 226 232 240; }
   }
 
   html { -webkit-text-size-adjust: 100%; }
@@ -82,6 +63,7 @@
   .btn { @apply press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 py-2 font-bold disabled:opacity-[.38]; }
   .btn-main { @apply btn bg-banana text-banana-on; }
   .btn-line { @apply btn border border-edge bg-surface text-ink; }
+  .card { @apply rounded-2xl border border-line bg-surface p-4; }
   .icon-btn { @apply press grid h-12 w-12 shrink-0 place-items-center rounded-full text-ink; }
   .link-btn { @apply press min-h-12 font-bold underline underline-offset-4; }
   /* 보이는 크기는 36px, 눌리는 높이는 48px */
@@ -102,9 +84,15 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 
 .listening { animation: ring 1.4s ease-out infinite; }
 @keyframes ring {
-  from { box-shadow: 0 0 0 0 rgb(var(--coral) / .45); }
-  to { box-shadow: 0 0 0 1.375rem rgb(var(--coral) / 0); }
+  from { box-shadow: 0 0 0 0 rgb(var(--mint) / .5); }
+  to { box-shadow: 0 0 0 1.375rem rgb(var(--mint) / 0); }
 }
+.wave-listening, .wave-speaking { color: rgb(var(--leaf)); }
+.wave-analyzing, .wave-starting { color: rgb(var(--banana-deep)); }
+.wave-listening [style], .wave-speaking [style] { animation: wave .9s ease-in-out infinite alternate; }
+.wave-speaking [style] { animation-duration: .6s; }
+.wave-analyzing [style], .wave-starting [style] { height: .375rem !important; animation: thinking 1s ease-in-out infinite; }
+@keyframes wave { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
 .thinking { animation: thinking 1.2s ease-in-out infinite; }
 @keyframes thinking { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 

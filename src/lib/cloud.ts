@@ -36,7 +36,9 @@ export function useCloudSync(state: AppState, setState: (update: (s: AppState) =
           return next;
         });
       }
-      setSave(() => (s: AppState) => doc.set({ ...s, cards: s.cards.slice(0, MAX_CARDS), settings: { ...s.settings, apiKey: '' } }));
+      setSave(() => (s: AppState) => 
+        // 값이 없는 칸(undefined)은 저장소가 받지 않으므로 JSON으로 걸러 냅니다.
+        doc.set(JSON.parse(JSON.stringify({ ...s, cards: s.cards.slice(0, MAX_CARDS), settings: { ...s.settings, apiKey: '' } }))));
     })().catch(() => {}); // 실패해도 이 브라우저에는 그대로 저장됩니다.
     return () => { alive = false; };
   }, [setState]);

@@ -14,15 +14,20 @@ type Step = 'briefing' | 'drill' | 'roleplay' | 'report';
 const STEP_LABEL: Record<Step, string> = { briefing: '원리 브리핑', drill: '스피킹 드릴', roleplay: 'AI 롤플레잉', report: '리포트' };
 
 export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
-  const { completeDay } = useStore();
+  const { state, completeDay, setResume } = useStore();
   const { confirm } = useFeedback();
   const mission = useMemo(() => lessonMission(lesson), [lesson]);
-  const [step, setStep] = useState<Step>('briefing');
-  const [drill, setDrill] = useState(0);
+  // 하다가 나간 레슨은 그 자리에서 이어 합니다.
+  const [from] = useState(() => (state.resume?.day === lesson.day && !state.completedDays.includes(lesson.day) ? state.resume : null));
+  const [step, setStep] = useState<Step>(from?.step ?? 'briefing');
+  const [drill, setDrill] = useState(Math.min(from?.drill ?? 0, lesson.drills.length - 1));
   const [count, setCount] = useState(0);
   const [turns, setTurns] = useState<TutorResponse[]>([]);
 
   useEffect(() => stopSpeaking, [step]);
+  useEffect(() => {
+    if (step === 'drill' || step === 'roleplay') setResume({ day: lesson.day, step, drill });
+  }, [step, drill, lesson.day, setResume]);
 
   const finish = useCallback(
     (result: RoleplayResult) => {
@@ -38,10 +43,10 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onCl
   const done = { briefing: 0, drill: 1 + drill, roleplay: 1 + drills + count, report: total }[step];
 
   const close = async () => {
-    const midway = step === 'drill' || step === 'roleplay';
+    const midway = step === 'roleplay' && count > 0;
     const ok =
       !midway ||
-      (await confirm({ title: '레슨을 그만할까요?', body: '다음에 이 레슨을 처음부터 다시 시작해요. 오답노트와 불꽃은 그대로 남아요.', action: '나가기' }));
+      (await confirm({ title: '롤플레잉을 그만할까요?', body: '드릴은 끝낸 걸로 남고, 다음엔 롤플레잉을 처음부터 해요.', action: '나가기' }));
     if (ok) onClose();
   };
 

@@ -9,6 +9,10 @@ export interface TutorResponse {
   speaking_tip: string;
   tutor_reply: string;
   tutor_reply_ko: string;
+  /** 이번 문장에서 쓴 패턴의 key. 하나라도 있으면 pattern_used도 true입니다. */
+  matched_patterns: string[];
+  /** native_upgrade의 한글 뜻. 복습 카드 앞면에 씁니다. (체험 모드에서는 없을 수 있음) */
+  meaning_ko?: string;
 }
 
 export interface TutorRequest {
@@ -72,7 +76,7 @@ export interface Lesson extends Curriculum {
   mockReplies: Line[];
 }
 
-/** reviews.json 한 보스전의 모양 */
+/** reviewMissions.json 한 보스전의 모양 */
 export interface Review {
   id: string;
   title: string;
@@ -126,6 +130,19 @@ export interface NoteCard extends TutorResponse {
   source: string;
   target_pattern: string;
   createdAt: number;
+  /** 이 문장을 말할 때 받은 질문. 뜻이 없는 카드의 앞면에 씁니다. */
+  situation_ko?: string;
+  /** 간격 반복 단계 0~3 */
+  reviewStage: number;
+  nextReviewAt: number;
+  reviewedAt?: number;
+}
+
+/** 중간에 나간 레슨을 이어서 하기 위한 위치 */
+export interface Resume {
+  day: number;
+  step: 'drill' | 'roleplay';
+  drill: number;
 }
 
 export interface AppState {
@@ -135,5 +152,15 @@ export interface AppState {
   today: { date: string; count: number };
   cards: NoteCard[];
   videos: Record<number, string>;
-  settings: { apiKey: string; quiet: boolean; slowVoice: boolean; autoVoice: boolean };
+  resume: Resume | null;
+  settings: {
+    apiKey: string;
+    quiet: boolean;
+    slowVoice: boolean;
+    autoVoice: boolean;
+    /** 말을 멈추면 자동으로 끝내고 보내기 */
+    handsFree: boolean;
+    dailyGoal: number;
+    dark: boolean;
+  };
 }

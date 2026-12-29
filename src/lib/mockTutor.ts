@@ -1,5 +1,6 @@
-import type { Line, MissionPattern, PatternKey, TutorRequest, TutorResponse } from '../types';
-import { ADV, PP, usesPattern } from './patterns';
+import curriculum from '../data/curriculum.json';
+import type { Curriculum, Line, MissionPattern, PatternKey, TutorRequest, TutorResponse } from '../types';
+import { ADV, PP, sameSentence, usesPattern } from './patterns';
 
 /*
  * 체험 모드용 간이 튜터. 레슨 패턴에서 자주 나오는 실수만 고치며,
@@ -89,6 +90,16 @@ function fixFor(key: PatternKey, text: string): Fix | null {
   }
 }
 
+/** 교재에 있는 문장이면 한글 뜻을 찾아 줍니다. 그 밖의 문장은 체험 모드가 번역할 수 없습니다. */
+function knownMeaning(sentence: string): string | undefined {
+  for (const { drills, briefing } of curriculum as Curriculum[]) {
+    const drill = drills.find((d) => sameSentence(d.target_en, sentence) || sameSentence(d.native_alt, sentence));
+    const line = briefing.examples.find((e) => sameSentence(e.en, sentence));
+    const ko = drill?.ko ?? drill?.ko_prompt ?? line?.ko;
+    if (ko) return ko;
+  }
+}
+
 export function toCasual(text: string): string {
   return text
     .replace(new RegExp(`\\bI have(?=${ADV}\\s+${PP}\\b)`, 'gi'), "I've")
@@ -116,6 +127,8 @@ export function mockTutor(
   return {
     is_correct: !fix,
     pattern_used: hits.length > 0,
+    matched_patterns: hits.map((p) => p.key),
+    meaning_ko: knownMeaning(corrected),
     user_original: req.user_transcript,
     corrected,
     native_upgrade: toCasual(corrected),

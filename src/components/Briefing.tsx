@@ -82,7 +82,7 @@ export default function Briefing({ lesson, onNext }: { lesson: Lesson; onNext: (
           <p className="mt-3 text-center font-bold leading-relaxed">{briefing.metaphor}</p>
         </div>
         <p className="mt-5 text-[1.0625rem] leading-relaxed">{briefing.core_feeling}</p>
-        <ul className="my-5 divide-y divide-line border-y border-line">
+        <ul className="card my-5 divide-y divide-line py-0">
           {briefing.examples.map((ex) => (
             <li key={ex.en} className="flex items-center gap-3 py-3">
               <div className="flex-1">
@@ -96,7 +96,7 @@ export default function Briefing({ lesson, onNext }: { lesson: Lesson; onNext: (
         </ul>
         <VideoSlot lesson={lesson} />
       </div>
-      <div className="pb-safe border-t border-line px-5 pt-3">
+      <div className="pb-safe border-t border-line bg-surface px-5 pt-3">
         <button className="btn-main mb-3 w-full" onClick={onNext}>느낌 왔어요, 말해볼래요</button>
       </div>
     </>

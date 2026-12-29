@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useCloudSync } from './lib/cloud';
+import { reviewCard } from './lib/srs';
 import { countSentence, initialState, loadState, saveState } from './lib/storage';
-import type { AppState, NoteCard, TutorResponse } from './types';
+import type { AppState, NoteCard, Resume, TutorResponse } from './types';
 
 function useStoreValue() {
   const [state, setState] = useState<AppState>(loadState);
@@ -13,13 +14,17 @@ function useStoreValue() {
     [],
   );
   const addSentence = useCallback(() => setState((s) => countSentence(s)), []);
-  const addCard = useCallback((source: string, target_pattern: string, r: TutorResponse) => {
-    const card = {
+  const addCard = useCallback((source: string, target_pattern: string, r: TutorResponse, situation_ko?: string) => {
+    const now = Date.now();
+    const card: NoteCard = {
       ...r,
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
       source,
       target_pattern,
-      createdAt: Date.now(),
+      situation_ko,
+      createdAt: now,
+      reviewStage: 0,
+      nextReviewAt: now,
     };
     setState((s) => ({ ...s, cards: [card, ...s.cards] }));
   }, []);
@@ -33,9 +38,19 @@ function useStoreValue() {
       setState((s) => ({ ...s, cards: [...s.cards, card].sort((a, b) => b.createdAt - a.createdAt) })),
     [],
   );
+  const gradeCard = useCallback(
+    (id: string, remembered: boolean) =>
+      setState((s) => ({ ...s, cards: s.cards.map((c) => (c.id === id ? reviewCard(c, remembered) : c)) })),
+    [],
+  );
+  const setResume = useCallback((resume: Resume) => setState((s) => (s.completedDays.includes(resume.day) ? s : { ...s, resume })), []);
   const completeDay = useCallback(
     (day: number) =>
-      setState((s) => (s.completedDays.includes(day) ? s : { ...s, completedDays: [...s.completedDays, day] })),
+      setState((s) =>
+        s.completedDays.includes(day)
+          ? s
+          : { ...s, completedDays: [...s.completedDays, day], resume: s.resume?.day === day ? null : s.resume },
+      ),
     [],
   );
   const passReview = useCallback(
@@ -49,7 +64,7 @@ function useStoreValue() {
   );
   const resetProgress = useCallback(() => setState((s) => ({ ...initialState, settings: s.settings })), []);
 
-  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, completeDay, passReview, setVideo, resetProgress };
+  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeDay, passReview, setVideo, resetProgress };
 }
 
 const StoreContext = createContext<ReturnType<typeof useStoreValue> | null>(null);

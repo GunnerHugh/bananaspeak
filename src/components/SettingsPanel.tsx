@@ -6,11 +6,13 @@ import { useStore } from '../store';
 import { useFeedback } from './Feedback';
 import { SwitchRow } from './ui';
 
+const GOALS = [10, 20, 30];
+
 /** 설정 내용. '설정' 탭 화면과 톱니바퀴 시트가 함께 씁니다. */
 export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   const { state, setSettings, resetProgress } = useStore();
   const { confirm } = useFeedback();
-  const { apiKey, quiet, slowVoice, autoVoice } = state.settings;
+  const { apiKey, quiet, slowVoice, autoVoice, handsFree, dailyGoal, dark } = state.settings;
   const [draft, setDraft] = useState(apiKey);
   const [visible, setVisible] = useState(false);
   const [badKey, setBadKey] = useState(false);
@@ -35,8 +37,27 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
       <div className="divide-y divide-line border-y border-line">
         <SwitchRow label="조용한 모드" description="마이크 대신 타이핑하고, 튜터 목소리도 자동으로 나오지 않아요" checked={quiet} onChange={(v) => setSettings({ quiet: v })} />
         <SwitchRow label="튜터 목소리 자동 재생" description="꺼도 스피커 버튼으로 들을 수 있어요" checked={autoVoice} onChange={(v) => setSettings({ autoVoice: v })} />
-        <SwitchRow label="발음 천천히 듣기" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
+        <SwitchRow label="튜터 말 천천히 듣기" description="0.8배 속도로 읽어요" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
+        <SwitchRow label="말 멈추면 자동으로 보내기" description={handsFree ? '1.8초 조용하면 끝내고 바로 보내요' : '마이크를 다시 눌러 끝내고, 대화에서는 고친 뒤 보내요'} checked={handsFree} onChange={(v) => setSettings({ handsFree: v })} />
+        {!IN_CLAUDE && <SwitchRow label="어두운 화면" checked={dark} onChange={(v) => setSettings({ dark: v })} />}
       </div>
+
+      <fieldset className="mt-6">
+        <legend className="font-bold">하루 목표</legend>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {GOALS.map((goal) => (
+            <button
+              key={goal}
+              type="button"
+              aria-pressed={dailyGoal === goal}
+              onClick={() => setSettings({ dailyGoal: goal })}
+              className={dailyGoal === goal ? 'btn-main px-2' : 'btn-line px-2'}
+            >
+              {goal}문장
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       {IN_CLAUDE ? (
         <section className="mt-6">

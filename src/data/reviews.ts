@@ -1,9 +1,9 @@
 import { PATTERNS } from '../lib/patterns';
 import type { Line, Mission, PatternKey, Review } from '../types';
 import { LESSONS } from './lessons';
-import reviews from './reviews.json';
+import reviews from './reviewMissions.json';
 
-/* 보스전 내용은 reviews.json에서 고칩니다. 여기에는 체험(Mock) 모드에만 필요한 대사를 둡니다. */
+/* 보스전 내용은 reviewMissions.json에서 고칩니다. 여기에는 체험(Mock) 모드에만 필요한 대사를 둡니다. */
 const say = (en: string, ko: string): Line => ({ en, ko });
 
 export const REVIEWS = reviews as Review[];

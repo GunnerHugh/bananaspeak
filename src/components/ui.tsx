@@ -1,20 +1,66 @@
 import { Check, Square, Volume2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { speak, stopSpeaking, useSpeakingText } from '../lib/speech';
+import { NORMAL, SLOW, speak, stopSpeaking, useSpeaking } from '../lib/speech';
 import { useStore } from '../store';
 
 export function SpeakButton({ text }: { text: string }) {
   const { state } = useStore();
-  const speaking = useSpeakingText() === text;
+  const speaking = useSpeaking()?.text === text;
   return (
     <button
       type="button"
       className="icon-btn border border-edge bg-surface"
-      onClick={() => (speaking ? stopSpeaking() : speak(text, state.settings.slowVoice))}
+      onClick={() => (speaking ? stopSpeaking() : speak(text, state.settings.slowVoice ? SLOW : NORMAL))}
       aria-label={speaking ? '발음 멈추기' : `발음 듣기: ${text}`}
     >
       {speaking ? <Square size={16} className="fill-current" aria-hidden /> : <Volume2 size={20} aria-hidden />}
     </button>
+  );
+}
+
+/** 보통 속도와 느린 속도로 듣기 */
+export function SpeedButtons({ text }: { text: string }) {
+  const now = useSpeaking();
+  return (
+    <>
+      {[NORMAL, SLOW].map((rate) => {
+        const playing = now?.text === text && now.rate === rate;
+        return (
+          <button
+            key={rate}
+            type="button"
+            className="btn-line px-3 tabular-nums"
+            onClick={() => (playing ? stopSpeaking() : speak(text, rate))}
+            aria-label={playing ? '발음 멈추기' : `${rate === SLOW ? '느리게' : '보통 속도로'} 듣기: ${text}`}
+          >
+            {playing ? <Square size={14} className="fill-current" aria-hidden /> : <Volume2 size={18} aria-hidden />} {rate.toFixed(1)}x
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+export function GoalBar({ count, goal }: { count: number; goal: number }) {
+  const reached = count >= goal;
+  return (
+    <div className="flex min-h-14 items-center gap-3 py-2">
+      <span className="font-bold">오늘</span>
+      <div
+        role="progressbar"
+        aria-label="오늘 말한 문장"
+        aria-valuenow={Math.min(count, goal)}
+        aria-valuemin={0}
+        aria-valuemax={goal}
+        className="h-3 flex-1 overflow-hidden rounded-full bg-ground ring-1 ring-inset ring-edge"
+      >
+        <div className={`h-full rounded-full transition-all duration-500 ${reached ? 'bg-mint' : 'bg-banana'}`} style={{ width: `${Math.min(100, (count / goal) * 100)}%` }} />
+      </div>
+      <span className="flex items-center gap-1 font-bold tabular-nums">
+        {reached && <Check size={16} strokeWidth={3} className="text-leaf" aria-hidden />}
+        {count} / {goal} 문장
+      </span>
+    </div>
   );
 }
 
