@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 /** claude.ai 아티팩트로 빌드했을 때만 true. 이때는 API 키 없이 보는 사람의 Claude 계정을 씁니다. */
 export const IN_CLAUDE = import.meta.env.MODE === 'artifact';
 
+/** 아이폰 앱으로 빌드했을 때만 true */
+export const IN_APP = import.meta.env.MODE === 'app';
+
 export interface Sample {
   json(input: string, options: { cache: false; effort: 'low' }): Promise<unknown>;
 }
@@ -29,6 +32,7 @@ interface Capabilities {
 }
 
 export async function loadCapability<K extends keyof Capabilities>(name: K): Promise<Capabilities[K] | null> {
+  if (IN_APP && name === 'dictation') return (await import('./nativeMic')).nativeMic as Capabilities[K];
   const host = (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude;
   if (!IN_CLAUDE || !host) return null;
   return host.use(name).then((v) => (v ?? null) as Capabilities[K] | null, () => null);

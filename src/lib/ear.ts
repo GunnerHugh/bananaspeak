@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { IN_CLAUDE } from './claude';
+import { IN_APP, IN_CLAUDE } from './claude';
 import { EAR_CACHE, type FromWorker, type ToWorker } from './earFiles';
 import { HEAR_RATE } from './moonshine';
 
@@ -19,7 +19,7 @@ let status = NONE;
 const listeners = new Set<() => void>();
 const setStatus = (next: EarStatus) => { status = next; listeners.forEach((notify) => notify()); };
 
-const canHear = !IN_CLAUDE && typeof window !== 'undefined' && 'caches' in window && 'Worker' in window && Boolean(navigator.mediaDevices?.getUserMedia);
+const canHear = !IN_CLAUDE && !IN_APP && typeof window !== 'undefined' && 'caches' in window && 'Worker' in window && Boolean(navigator.mediaDevices?.getUserMedia);
 /** 아이패드는 자신을 맥이라고 소개합니다. */
 const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 

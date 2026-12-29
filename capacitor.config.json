@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.gunnerhugh.bananaspeak",
+  "appName": "바나나스픽",
+  "webDir": "dist-app",
+  "backgroundColor": "#f8fafc",
+  "ios": { "contentInset": "never" }
+}

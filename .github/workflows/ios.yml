@@ -1,0 +1,63 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [main, ios-app]
+    paths: ['ios/**', 'src/**', 'public/**', 'package-lock.json', 'vite.config.ts', 'capacitor.config.json', 'scripts/add-ui-tests.rb', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 서명하지 않은 설치 파일. 설치할 때 각자 Apple 계정으로 서명합니다.
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:app
+      - run: >
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} -quiet
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry BananaSpeak.ipa Payload
+          ls -la BananaSpeak.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: BananaSpeak-ipa, path: BananaSpeak.ipa }
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:app
+      - run: gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj
+      - run: ruby scripts/add-ui-tests.rb
+      - name: 마이크 세 번 이어서 누르기
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
+          xcrun simctl spawn "$ID" log stream --predicate 'eventMessage CONTAINS "Mic:"' > mic.log 2>&1 &
+          xcodebuild test -project ios/App/App.xcodeproj -scheme AppUITests -destination "id=$ID" -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | grep -E "error|XCT|Test Case|passed|failed|Mic:|t = " | tail -120
+          exit "${PIPESTATUS[0]}"
+      - if: always()
+        run: |
+          cat mic.log | tail -30
+          xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }

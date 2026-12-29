@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -27,6 +28,16 @@ const singleFile: Plugin = {
     }
     html.source = page;
   },
+};
+
+/** 아이폰 앱은 아이폰의 음성 인식을 직접 쓰므로, 웹용 음성 인식 파일(약 60MB)을 넣지 않습니다. */
+const withoutEar: Plugin = {
+  name: 'without-ear',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    for (const name of Object.keys(bundle)) if (/earWorker|\.wasm$/.test(name)) delete bundle[name];
+  },
+  closeBundle: () => rmSync('dist-app/ear', { recursive: true, force: true }),
 };
 
 const pwa = VitePWA({
@@ -59,6 +70,8 @@ const pwa = VitePWA({
 export default defineConfig(({ mode }) =>
   mode === 'artifact'
     ? { base: './', publicDir: false, build: { outDir: 'dist-claude' }, plugins: [react(), singleFile] }
+    : mode === 'app'
+      ? { base: './', build: { outDir: 'dist-app' }, plugins: [react(), withoutEar] }
     : // 상대 경로라서 하위 폴더(GitHub Pages 등)에 올려도 동작합니다.
       { base: './', plugins: [react(), pwa] },
 );

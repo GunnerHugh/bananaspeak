@@ -36,9 +36,11 @@ const ERRORS: Record<string, string> = {
   'audio-capture': `마이크를 찾지 못했어요. ${KEYBOARD}`,
   'no-speech': NOT_HEARD,
   network: `음성 인식 서버에 연결하지 못했어요. ${KEYBOARD}`,
-  // Claude 받아쓰기
+  // Claude 받아쓰기와 아이폰 앱
   not_granted: `마이크 권한이 꺼져 있어요. ${KEYBOARD}`,
   unavailable: `여기서는 받아쓰기를 쓸 수 없어요. ${KEYBOARD}`,
+  dictation_off: '아이폰 받아쓰기가 꺼져 있어요. 설정 > 일반 > 키보드에서 받아쓰기를 켜 주세요.',
+  no_microphone: `마이크를 찾지 못했어요. ${KEYBOARD}`,
   dismissed: '마이크를 쓰려면 허용을 눌러 주세요.',
   rate_limited: '지금은 받아쓰기가 붐벼요. 잠시 뒤 다시 눌러 주세요.',
 };
