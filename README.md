@@ -45,6 +45,13 @@ python scripts/make-talks.py work/talks.json work/supertonic work/clips work/ko
 
 `work/model`에는 [kokoro-onnx 릴리스](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)의 모델을 `kokoro.onnx`, `voices.bin`으로, `work/supertonic`에는 [sherpa-onnx 릴리스](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)의 `sherpa-onnx-supertonic-3-tts-int8`을 풀어 넣습니다.
 
+## 아이폰 앱
+
+사파리의 음성 인식 버그를 피하려고, 웹 화면을 띄우고 마이크만 아이폰 음성 인식으로 이어 주는 앱입니다.
+
+1. Xcode에서 새 iOS App(SwiftUI)을 만들고 `ContentView.swift` 전체를 `xcode/ContentView.swift`로 바꿉니다.
+2. TARGETS > Info에 `Privacy - Microphone Usage Description`과 `Privacy - Speech Recognition Usage Description`을 추가합니다.
+
 ## 배포
 
 `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포합니다.

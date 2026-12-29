@@ -2,3 +2,5 @@ node_modules
 dist
 *.local
 dist-claude
+xcode/Banana.xcodeproj
+xcode/TestApp.swift

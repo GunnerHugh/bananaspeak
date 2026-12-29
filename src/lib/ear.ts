@@ -19,7 +19,9 @@ let status = NONE;
 const listeners = new Set<() => void>();
 const setStatus = (next: EarStatus) => { status = next; listeners.forEach((notify) => notify()); };
 
-const canHear = !IN_CLAUDE && typeof window !== 'undefined' && 'caches' in window && 'Worker' in window && Boolean(navigator.mediaDevices?.getUserMedia);
+/** 아이폰 앱(xcode/ContentView.swift)은 아이폰 음성 인식을 직접 이어 주므로 따로 받을 필요가 없습니다. */
+const IN_APP = typeof window !== 'undefined' && Boolean((window as { webkit?: { messageHandlers?: { mic?: unknown } } }).webkit?.messageHandlers?.mic);
+const canHear = !IN_CLAUDE && !IN_APP && typeof window !== 'undefined' && 'caches' in window && 'Worker' in window && Boolean(navigator.mediaDevices?.getUserMedia);
 /** 아이패드는 자신을 맥이라고 소개합니다. */
 const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
