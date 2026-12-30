@@ -27,6 +27,28 @@ final class MicUITests: XCTestCase {
         }
     }
 
+    /// 화면 저장소가 비어도 앱 백업에서 진도가 살아나야 합니다. (위 테스트가 진도를 남긴 뒤에 돕니다)
+    func testRestoresFromBackup() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-empty-web"]
+        app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(button(web, "이어서 하기").waitForExistence(timeout: 120), "백업에서 되살아나지 않음")
+        shot("4-restored")
+        tap(web, "설정")
+        let export = button(web, "파일로 내보내기")
+        XCTAssertTrue(export.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !export.isHittable { web.swipeUp() }
+        tap(web, "지난 백업에서 되돌리기")
+        XCTAssertTrue(button(web, "기록 합치기").waitForExistence(timeout: 20), "백업 날짜가 보이지 않음")
+        shot("5-days")
+        export.tap()
+        let sheet = app.otherElements["ActivityListView"]
+        let opened = sheet.waitForExistence(timeout: 30)
+        shot("6-share")
+        XCTAssertTrue(opened, "공유 창이 열리지 않음")
+    }
+
     private func button(_ web: XCUIElement, _ label: String) -> XCUIElement {
         web.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     }

@@ -1,6 +1,7 @@
 //  바나나스픽 아이폰 앱
 //  Xcode에서 새 iOS App(SwiftUI)을 만들고 ContentView.swift 전체를 이 코드로 바꾸세요.
 //  레슨 화면은 웹에서 불러오고, 마이크는 사파리 대신 아이폰 음성 인식을 직접 씁니다.
+//  학습 기록은 앱 안에 날마다 백업합니다. API 키는 백업하지 않습니다.
 //
 //  꼭 필요한 설정: TARGETS > Info 에 아래 두 줄을 추가하세요.
 //    Privacy - Microphone Usage Description
@@ -13,7 +14,7 @@ import SwiftUI
 import WebKit
 
 private let home = URL(string: "https://gunnerhugh.github.io/bananaspeak/")!
-nonisolated private let log = Logger(subsystem: "BananaSpeak", category: "Mic")
+nonisolated private let log = Logger(subsystem: "BananaSpeak", category: "App")
 
 struct ContentView: View {
     @State private var failed = false
@@ -66,6 +67,14 @@ struct WebScreen: UIViewRepresentable {
         config.userContentController.addUserScript(
             WKUserScript(source: Bridge.script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
+        config.userContentController.addScriptMessageHandler(context.coordinator.backup, contentWorld: .page, name: "backup")
+        config.userContentController.addUserScript(
+            WKUserScript(source: Backup.restoreScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        #if DEBUG
+        // 테스트용: 화면 저장소가 비었을 때 백업에서 되살아나는지 봅니다.
+        if ProcessInfo.processInfo.arguments.contains("-empty-web") { config.websiteDataStore = .nonPersistent() }
+        #endif
+
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
@@ -82,6 +91,7 @@ struct WebScreen: UIViewRepresentable {
     static func dismantleUIView(_ web: WKWebView, coordinator: Bridge) {
         coordinator.mic.cancel()
         web.configuration.userContentController.removeScriptMessageHandler(forName: "mic")
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "backup", contentWorld: .page)
     }
 }
 
@@ -90,6 +100,7 @@ struct WebScreen: UIViewRepresentable {
 final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     weak var web: WKWebView?
     let mic = Mic()
+    let backup = Backup()
     private let failed: Binding<Bool>
 
     init(failed: Binding<Bool>) {
@@ -160,6 +171,109 @@ final class Bridge: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUI
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         mic.cancel()
         webView.reload()
+    }
+}
+
+// MARK: - 기록 백업
+
+/// 웹이 보낸 학습 기록을 날짜별 파일로 남깁니다. 아이폰의 iCloud 백업에도 함께 들어갑니다.
+@MainActor
+final class Backup: NSObject, WKScriptMessageHandlerWithReply {
+    private static let keep = 14
+    private static let folder = URL.applicationSupportDirectory.appending(path: "Backups")
+    private static func file(_ day: String) -> URL { folder.appending(path: day + ".json") }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == home.host,
+              let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else {
+            return replyHandler(nil, "refused")
+        }
+        do {
+            switch cmd {
+            case "save":
+                try Self.save(body["file"] as? String ?? "", reset: body["reset"] as? Bool ?? false)
+                replyHandler(true, nil)
+            case "days":
+                replyHandler(Self.days(), nil)
+            case "read":
+                // 목록에 있는 날짜만 읽습니다.
+                guard let day = body["day"] as? String, Self.days().contains(day) else { return replyHandler(nil, "missing") }
+                replyHandler(try String(contentsOf: Self.file(day), encoding: .utf8), nil)
+            case "share":
+                let text = try Self.withoutKey(body["file"] as? String ?? "")
+                share(text, name: body["name"] as? String ?? "", from: message.webView) { replyHandler($0, nil) }
+            case "paste":
+                replyHandler(UIPasteboard.general.string ?? "", nil)
+            default:
+                replyHandler(nil, "unknown")
+            }
+        } catch {
+            log.error("백업 오류: \(error, privacy: .public)")
+            replyHandler(nil, "failed")
+        }
+    }
+
+    private static func save(_ text: String, reset: Bool) throws {
+        let clean = try withoutKey(text)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // 초기화 직전 기록은 따로 남겨, 같은 날 다시 공부해도 덮이지 않게 합니다.
+        try clean.write(to: file(reset ? today() + "-reset" : today()), atomically: true, encoding: .utf8)
+        for old in days().dropFirst(keep) { try FileManager.default.removeItem(at: file(old)) }
+        log.notice("백업 저장 \(today(), privacy: .public)")
+    }
+
+    /// 백업이 있는 날짜. 최근 것부터
+    private static func days() -> [String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted(by: >)
+    }
+
+    private static func today() -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date())
+    }
+
+    /// 웹에서 이미 뺐지만, 파일로 쓰기 전에 API 키를 한 번 더 지웁니다.
+    private static func withoutKey(_ text: String) throws -> String {
+        guard var root = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              var state = root["state"] as? [String: Any] else { throw CocoaError(.fileReadCorruptFile) }
+        if var settings = state["settings"] as? [String: Any] {
+            settings["apiKey"] = nil
+            state["settings"] = settings
+        }
+        root["state"] = state
+        return String(decoding: try JSONSerialization.data(withJSONObject: root), as: UTF8.self)
+    }
+
+    /// 화면 저장소가 비어 있을 때만 가장 최근 백업을 넣어 둡니다. 기록이 있으면 건드리지 않습니다.
+    static func restoreScript() -> String {
+        guard let day = days().first(where: { !$0.hasSuffix("-reset") }),
+              let text = try? withoutKey(String(contentsOf: file(day), encoding: .utf8)),
+              let quoted = try? JSONEncoder().encode(text) else { return "" }
+        return """
+        if (location.host === '\(home.host ?? "")' && !localStorage.getItem('bananaspeak:v1'))
+          localStorage.setItem('bananaspeak:v1', JSON.stringify(JSON.parse(\(String(decoding: quoted, as: UTF8.self))).state));
+        """
+    }
+
+    private func share(_ text: String, name: String, from web: WKWebView?, done: @escaping @MainActor @Sendable (Bool) -> Void) {
+        let safe = name.replacingOccurrences(of: "/", with: "-")
+        let url = FileManager.default.temporaryDirectory.appending(path: safe.isEmpty ? "bananaspeak.json" : safe)
+        guard let web, var top = web.window?.rootViewController,
+              (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil else { return done(false) }
+        while let next = top.presentedViewController { top = next }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, completed, _, _ in
+            try? FileManager.default.removeItem(at: url)
+            done(completed)
+        }
+        // 아이패드는 창이 나올 자리를 정해 주지 않으면 앱이 꺼집니다.
+        sheet.popoverPresentationController?.sourceView = web
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: web.bounds.midX, y: web.bounds.midY, width: 1, height: 1)
+        top.present(sheet, animated: true)
     }
 }
 

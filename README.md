@@ -52,6 +52,8 @@ python scripts/make-talks.py work/talks.json work/supertonic work/clips work/ko
 1. Xcode에서 새 iOS App(SwiftUI)을 만들고 `ContentView.swift` 전체를 `xcode/ContentView.swift`로 바꿉니다.
 2. TARGETS > Info에 `Privacy - Microphone Usage Description`과 `Privacy - Speech Recognition Usage Description`을 추가합니다.
 
+앱은 학습 기록을 `Application Support/Backups`에 날짜별로 14일치 남기고, 화면 저장소가 비면 최근 것을 되살립니다. API 키는 백업과 내보낸 파일에 넣지 않습니다.
+
 ## 배포
 
 `main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 GitHub Pages에 배포합니다.

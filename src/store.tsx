@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { backUp } from './lib/backup';
 import { useCloudSync } from './lib/cloud';
 import { reviewCard } from './lib/srs';
 import { addWeak, countSentence, countWarmup, easeWeak, finishLesson, initialState, loadState, saveState } from './lib/storage';
@@ -6,7 +7,7 @@ import type { AppState, Lesson, NoteCard, Resume, TutorResponse, WeakKey } from 
 
 function useStoreValue() {
   const [state, setState] = useState<AppState>(loadState);
-  useEffect(() => saveState(state), [state]);
+  useEffect(() => { saveState(state); backUp(state); }, [state]);
   useCloudSync(state, setState);
 
   const setSettings = useCallback(
@@ -59,7 +60,10 @@ function useStoreValue() {
   );
   const resetProgress = useCallback(() => setState((s) => ({ ...initialState, settings: s.settings })), []);
 
-  return { state, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeLesson, warmed, noteWeak, finishArena, passReview, resetProgress };
+  /** 가져온 기록으로 바꾸기 */
+  const setAll = useCallback((next: AppState) => setState(next), []);
+
+  return { state, setAll, setSettings, addSentence, addCard, removeCard, restoreCard, gradeCard, setResume, completeLesson, warmed, noteWeak, finishArena, passReview, resetProgress };
 }
 
 const StoreContext = createContext<ReturnType<typeof useStoreValue> | null>(null);

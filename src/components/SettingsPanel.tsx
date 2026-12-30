@@ -2,11 +2,15 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { KEY_PREFIX } from '../lib/aiTutor';
 import { IN_CLAUDE, useHasTutor } from '../lib/claude';
+import { backUpBeforeReset } from '../lib/backup';
+import { appBackup } from '../lib/native';
 import { useStore } from '../store';
 import { useFeedback } from './Feedback';
+import BackupSetting from './BackupSetting';
 import EarSetting from './EarSetting';
 import { SwitchRow } from './ui';
 
+const RESET_NOTE = IN_CLAUDE ? '되돌릴 수 없어요.' : appBackup ? "지금 기록은 앱 백업에 '초기화 전'으로 남겨 둘게요." : '되돌릴 수 없으니 필요하면 먼저 파일로 내보내세요.';
 const GOALS = [10, 20, 30];
 
 /** 설정 내용. '설정' 탭 화면과 톱니바퀴 시트가 함께 씁니다. */
@@ -29,8 +33,10 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
     setSettings({ apiKey: '' });
   };
   const reset = async () => {
-    const ok = await confirm({ title: '학습 기록을 초기화할까요?', body: '진도, 불꽃, 오답노트, 저장한 영상 링크가 모두 지워지고 되돌릴 수 없어요.', action: '초기화' });
-    if (ok) resetProgress();
+    const ok = await confirm({ title: '학습 기록을 초기화할까요?', body: `진도, 불꽃, 오답노트, 저장한 영상 링크가 모두 지워져요. ${RESET_NOTE}`, action: '초기화' });
+    if (!ok) return;
+    const saved = await backUpBeforeReset(state).then(() => true, () => false);
+    if (saved || (await confirm({ title: '백업하지 못했어요', body: '그래도 초기화하면 지금 기록은 되돌릴 수 없어요.', action: '초기화' }))) resetProgress();
   };
 
   return (
@@ -112,6 +118,8 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
         <p className="mt-3 text-sm text-sub">키는 이 브라우저에만 저장되고 Anthropic으로만 전송돼요. 공용 기기에서는 입력하지 마세요.</p>
       </form>
       )}
+
+      {!IN_CLAUDE && <BackupSetting />}
 
       <button className="press my-6 min-h-12 font-bold text-coral" onClick={reset}>학습 기록 초기화</button>
     </>
