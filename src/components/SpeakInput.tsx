@@ -99,7 +99,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
       )}
 
       {showMic && (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-2 pt-3">
+        <div className="mic-row grid grid-cols-[1fr_auto_1fr] items-center pb-2 pt-3">
           <button
             type="button"
             className="icon-btn justify-self-center text-sub"
@@ -125,6 +125,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
       <p role="status" className="min-h-3 pb-2 text-center text-sm text-coral">
         {mic.error || (!quiet && !mic.supported ? '이 브라우저는 음성 인식을 지원하지 않아 타이핑으로 진행해요.' : '')}
       </p>
+      {mic.error && mic.report && !active && <p className="pb-2 text-center text-xs text-sub">점검: {mic.report}</p>}
       {!quiet && !active && <EarOffer failed={mic.error !== '' || !mic.supported} />}
     </div>
   );

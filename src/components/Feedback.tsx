@@ -67,7 +67,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   return (
     <FeedbackContext.Provider value={{ confirm, snack: setCurrent }}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-0 z-10 mx-auto max-w-md px-4 pb-safe">
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[var(--kb,0px)] z-10 mx-auto max-w-md px-4 pb-safe">
         {current && (
           <div className="pointer-events-auto mb-20 flex items-center gap-1 rounded-2xl bg-ink py-1 pl-4 pr-1 text-surface shadow-lg">
             <p className="flex-1 py-2">{current.text}</p>

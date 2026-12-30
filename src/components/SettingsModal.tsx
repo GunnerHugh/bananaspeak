@@ -50,7 +50,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       onClick={(e) => { if (e.target === dialog.current) void close(); }}
       aria-labelledby="settings-title"
       style={{ transform: drag ? `translateY(${drag}px)` : undefined }}
-      className="mx-auto mb-0 mt-auto max-h-[90dvh] w-full max-w-md overflow-hidden rounded-t-3xl bg-surface p-0 text-ink open:flex open:flex-col"
+      className="mx-auto mb-[var(--kb,0px)] mt-auto max-h-[calc(var(--app-h,100dvh)*.9)] w-full max-w-md overflow-hidden rounded-t-3xl bg-surface p-0 text-ink open:flex open:flex-col"
     >
       <div {...dragHandlers} className="shrink-0 cursor-grab touch-none">
         <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-edge" aria-hidden />

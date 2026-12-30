@@ -59,7 +59,7 @@ function Shell() {
   };
 
   return (
-    <div className="px-safe mx-auto flex h-dvh max-w-md flex-col overflow-hidden bg-page sm:shadow-xl">
+    <div className="px-safe fixed inset-x-0 top-[var(--app-top,0px)] mx-auto flex h-[var(--app-h,100dvh)] max-w-md flex-col overflow-hidden bg-page sm:shadow-xl">
       {lesson ? (
         <LessonPlayer key={lesson.day} lesson={lesson} onClose={() => setLesson(null)} />
       ) : review ? (

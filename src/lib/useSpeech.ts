@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadCapability, type Dictation } from './claude';
 import { listenLocally, useEar } from './ear';
+import { rigReport } from './rig';
 import { stopSpeaking } from './speech';
 
 /* 영어 말하기 인식 (STT) */
@@ -29,6 +30,7 @@ function getRecognition(): RecognitionCtor | undefined {
 
 const KEYBOARD = '입력창을 누르고 키보드의 마이크로 말하거나 타이핑해 주세요.';
 const NOT_HEARD = '소리가 들리지 않았어요. 마이크를 누르고 다시 말해보세요.';
+const SLOW_EAR = '받아 적는 데 너무 오래 걸렸어요. 다시 말해보세요.';
 const FAILED = `음성 인식이 멈췄어요. 다시 누르거나, ${KEYBOARD}`;
 const ERRORS: Record<string, string> = {
   'not-allowed': `여기서는 마이크를 쓸 수 없어요. 권한을 허용하거나, ${KEYBOARD}`,
@@ -90,6 +92,8 @@ interface Options {
 export function useSpeechInput({ onText, onDone, handsFree }: Options) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
+  /** 앱에 든 음성 인식이 안 될 때의 점검 내용 */
+  const [report, setReport] = useState('');
   const [dictation, setDictation] = useState<Dictation | null>(null);
   const earKind = useEar().kind;
   const local = earKind === 'ready' || earKind === 'waking';
@@ -110,6 +114,7 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     stopSpeaking(); // 튜터 목소리가 마이크에 섞이지 않도록
     voiceAt = null;
     setError('');
+    setReport('');
     setPhase('starting');
 
     let heard = '';
@@ -132,13 +137,13 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
       session.current = null;
       setPhase('idle');
       if (heard) handlers.current.onDone?.(heard);
-      else if (message) setError(message);
+      else if (message) { setError(message); setReport(local && !dictation ? rigReport() : ''); }
     };
     const stop = () => {
       if (finished || grace) return;
       clearTimeout(silence);
       // 끝났다는 신호가 없으면 직접 끊습니다. 그대로 두면 다음 번 마이크가 열리지 않습니다.
-      grace = setTimeout(() => { drop(); finish(NOT_HEARD); }, local ? LOCAL_GRACE_MS : STOP_GRACE_MS);
+      grace = setTimeout(() => { drop(); finish(local ? SLOW_EAR : NOT_HEARD); }, local ? LOCAL_GRACE_MS : STOP_GRACE_MS);
       setPhase('finishing');
       halt();
     };
@@ -249,5 +254,5 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     };
   }, []);
 
-  return { supported: dictation !== null || local || Boolean(getRecognition()), phase, error, start, stop };
+  return { supported: dictation !== null || local || Boolean(getRecognition()), phase, error, report, start, stop };
 }

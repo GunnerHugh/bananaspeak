@@ -3,6 +3,7 @@ import { IN_CLAUDE } from './claude';
 import { EAR_CACHE, type FromWorker, type ToWorker } from './earFiles';
 import { HEAR_RATE } from './moonshine';
 import { IN_APP } from './native';
+import { closeRig, listenRig } from './rig';
 
 /*
  * 기기 안에서 도는 영어 음성 인식.
@@ -67,6 +68,7 @@ export const ear = {
     openWorker();
   },
   async remove() {
+    closeRig();
     worker?.terminate();
     worker = null;
     flag.set(false);
@@ -112,7 +114,7 @@ export function voiceMeter() {
     let sum = 0;
     for (const v of block) sum += v * v;
     const level = Math.sqrt(sum / block.length);
-    const loud = level > Math.max(0.008, noise * 2.5);
+    const loud = level > Math.max(0.004, noise * 2.5);
     noise = level < noise ? Math.max(level, 0.001) : Math.min(noise * 1.05, 0.05);
     return loud;
   };
@@ -132,13 +134,10 @@ interface Listener {
 
 /** 누른 순간에 바로 불러야 합니다. 아이폰은 그때만 마이크와 소리 장치를 열어 줍니다. */
 export function listenLocally(on: Listener) {
-  const context = new AudioContext();
-  void context.resume();
-  const rate = context.sampleRate;
-  const isLoud = voiceMeter();
-  const blocks: Float32Array[] = [];
-  let stream: MediaStream | undefined;
-  let node: ScriptProcessorNode | undefined;
+  let rate = HEAR_RATE;
+  let isLoud = voiceMeter();
+  let blocks: Float32Array[] = [];
+  let started = false;
   let closed = false;
   let length = 0;
   let loudBlocks = 0;
@@ -146,13 +145,6 @@ export function listenLocally(on: Listener) {
   let last = 0;
   let draft: { upTo: number; text: Promise<string | null> } | undefined;
 
-  const close = () => {
-    closed = true;
-    if (node) node.onaudioprocess = null;
-    node?.disconnect();
-    stream?.getTracks().forEach((t) => t.stop());
-    if (context.state !== 'closed') void context.close();
-  };
   const spoken = () => {
     const all = new Float32Array(length);
     let at = 0;
@@ -172,42 +164,48 @@ export function listenLocally(on: Listener) {
     return pcm ? ear.hear(pcm) : Promise.resolve('');
   };
 
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(
-    (opened) => {
-      stream = opened;
-      if (closed) return close();
-      node = context.createScriptProcessor(4096, 1, 1);
-      node.onaudioprocess = (e) => {
-        if (closed) return;
-        if (!blocks.length) on.onStart();
-        const block = e.inputBuffer.getChannelData(0).slice();
-        blocks.push(block);
-        length += block.length;
-        if (isLoud(block)) {
-          loudBlocks++;
-          if (first < 0 || loudBlocks < 3 && length - last > rate) { first = length - block.length; loudBlocks = 1; }
-          last = length;
-          if (loudBlocks === 3) on.onVoice();
-          draft = undefined;
-        }
-        if (loudBlocks < 3) return;
-        const quiet = (length - last) / rate;
-        if (quiet > PAUSE_S && !draft) {
-          const mine = (draft = { upTo: last, text: read() });
-          void mine.text.then((text) => { if (draft === mine && text && !closed) on.onText(text); });
-        }
-        if (length / rate > LONGEST_S) on.onFull();
-        else if (quiet > DONE_S) on.onSilence();
-      };
-      context.createMediaStreamSource(opened).connect(node);
-      node.connect(context.destination);
+  const release = listenRig(
+    (block, blockRate, live) => {
+      if (closed) return;
+      if (!started) {
+        if (!live) return; // 아직 무음만 오는 죽은 마이크
+        started = true;
+        rate = blockRate;
+        on.onStart();
+      }
+      blocks.push(block);
+      length += block.length;
+      if (isLoud(block)) {
+        loudBlocks++;
+        if (first < 0 || (loudBlocks < 3 && length - last > rate)) { first = length - block.length; loudBlocks = 1; }
+        last = length;
+        if (loudBlocks === 3) on.onVoice();
+        draft = undefined;
+      }
+      if (loudBlocks < 3) return;
+      const quiet = (length - last) / rate;
+      if (quiet > PAUSE_S && !draft) {
+        const mine = (draft = { upTo: last, text: read() });
+        void mine.text.then((text) => { if (draft === mine && text && !closed) on.onText(text); });
+      }
+      if (length / rate > LONGEST_S) on.onFull();
+      else if (quiet > DONE_S) on.onSilence();
     },
-    (e: Error) => {
+    () => {
+      if (loudBlocks >= 3) return on.onFull(); // 말하던 중에 끊겼으면 들은 데까지 받아 적습니다
+      started = false;
+      isLoud = voiceMeter();
+      blocks = [];
+      length = loudBlocks = last = 0;
+      first = -1;
+    },
+    (e) => {
       if (closed) return;
       close();
       on.onEnd(e.name === 'NotAllowedError' ? 'not-allowed' : 'audio-capture');
     },
   );
+  const close = () => { closed = true; release(); };
 
   return {
     stop() {
