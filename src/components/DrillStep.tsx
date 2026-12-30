@@ -1,5 +1,5 @@
 import { CircleCheck, EyeOff, Lightbulb, Mic, Pencil, Timer, Volume2, Zap } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { FEELING_MAP } from '../data/feelingMap';
 import { weakKeyOf } from '../data/weakness';
@@ -60,7 +60,7 @@ interface Props {
 /** 상황만 보고 먼저 말하기 → 결과 → 원리와 정답 공개 */
 export default function DrillStep({ drill, feelingKey, index, total, nextLabel, onNext }: Props) {
   const { state, addSentence, noteWeak, setSettings } = useStore();
-  const { zeroText: zero, reflex, accent, quiet } = state.settings;
+  const { zeroText: zero, reflex, accent, quiet, autoMic } = state.settings;
   const badge = LEVEL_BADGE[drill.level];
   const [text, setText] = useState('');
   const [result, setResult] = useState<'idle' | 'miss' | 'pass' | 'gaveUp'>('idle');
@@ -72,6 +72,10 @@ export default function DrillStep({ drill, feelingKey, index, total, nextLabel, 
   const counted = useRef(false);
   /** 약점은 문장마다 한 번만 셉니다. */
   const noted = useRef(false);
+  // 두 번째 문장부터는 '다음 문장'을 누른 것이 준비됐다는 뜻이므로 바로 엽니다.
+  const { start: open } = reaction;
+  const flows = index > 0 && autoMic && !quiet;
+  useEffect(() => { if (flows) open(); }, [flows, open]);
   const covered = reflex && !reaction.started && result === 'idle';
 
   const weak = (key: FeelingKey) => {

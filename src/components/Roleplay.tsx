@@ -151,6 +151,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
   const [reading, setReading] = useState(false);
   const alive = useRef(true);
   const bottom = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const passed = used.length >= mission.passAt;
   const complete = used.length >= mission.finishAt;
 
@@ -165,6 +166,20 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
   useEffect(() => {
     if (messages.length > 1) bottom.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages, busy]);
+
+  // 마이크나 키보드가 켜져 대화 칸이 줄어도 마지막 질문이 보이게 합니다.
+  useEffect(() => {
+    const box = log.current;
+    if (!box) return;
+    let height = box.clientHeight;
+    const watch = new ResizeObserver(() => {
+      const lost = height - box.clientHeight;
+      if (lost > 0) box.scrollTop += lost;
+      height = box.clientHeight;
+    });
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!complete || busy || reading) return;
@@ -243,6 +258,7 @@ export default function Roleplay({ mission, onProgress, onFinish }: Props) {
       {mission.distinct ? <PatternBoard mission={mission} used={used} /> : <RepeatCounter mission={mission} count={used.length} />}
 
       <div
+        ref={log}
         className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
         role="log"
         aria-label="대화"

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadCapability, type Dictation } from './claude';
-import { listenLocally, useEar } from './ear';
-import { rigReport } from './rig';
+import { IOS, listenLocally, useEar } from './ear';
+import { IN_APP } from './native';
+import { micAlive, rigReport } from './rig';
 import { stopSpeaking } from './speech';
 
 /* 영어 말하기 인식 (STT) */
@@ -60,6 +61,8 @@ export function joinTranscripts(parts: string[]): string {
 /** 핸즈프리: 마지막 말소리 뒤로 이만큼 조용하면 끝난 것으로 봅니다. */
 const SILENCE_MS = 1800;
 const NOTHING_HEARD_MS = 10_000;
+/** 저절로 켜졌을 때는 생각할 시간을 더 줍니다. */
+const AUTO_WAIT_MS = 25_000;
 /** 멈춘 뒤에도 브라우저가 끝났다고 알려주지 않으면 직접 마무리합니다. */
 const STOP_GRACE_MS = 1500;
 /** 기기 안에서 받아 적을 때는 느린 기기도 기다려 줍니다. */
@@ -79,6 +82,9 @@ interface Session {
 let voiceAt: number | null = null;
 export const voiceStartedAt = () => voiceAt;
 
+/** 저절로 켜는 것을 브라우저가 막았으면 다시 시도하지 않습니다. */
+let autoBlocked = false;
+
 /** 화면에 마이크가 여럿이어도(대화, 따라 말하기) 한 번에 하나만 켭니다. */
 let active: Session | null = null;
 
@@ -94,7 +100,7 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
   const [error, setError] = useState('');
   /** 앱에 든 음성 인식이 안 될 때의 점검 내용 */
   const [report, setReport] = useState('');
-  const [dictation, setDictation] = useState<Dictation | null>(null);
+  const [dictation, setDictation] = useState<Dictation | null | undefined>(undefined);
   const earKind = useEar().kind;
   const local = earKind === 'ready' || earKind === 'waking';
   const session = useRef<Session | null>(null);
@@ -107,7 +113,8 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     return () => { mounted = false; };
   }, []);
 
-  const start = useCallback(() => {
+  /** auto: 누르지 않았는데 말할 차례라서 켜는 것 */
+  const begin = useCallback((auto: boolean) => {
     const Ctor = getRecognition();
     if (session.current || (!dictation && !local && !Ctor)) return;
     active?.cancel();
@@ -137,7 +144,9 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
       session.current = null;
       setPhase('idle');
       if (heard) handlers.current.onDone?.(heard);
-      else if (message) { setError(message); setReport(local && !dictation ? rigReport() : ''); }
+      // 저절로 켜졌는데 아무 말이 없던 것은 잘못이 아니므로 조용히 끕니다.
+      else if (auto && message === NOT_HEARD && (!local || micAlive())) return;
+      else if (message) { setError(message); setReport(local && !dictation ? rigReport() : ''); if (auto) autoBlocked = true; }
     };
     const stop = () => {
       if (finished || grace) return;
@@ -153,7 +162,7 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
       clearTimeout(silence);
       setError('');
       setPhase('listening');
-      silence = setTimeout(stop, NOTHING_HEARD_MS);
+      silence = setTimeout(stop, auto ? AUTO_WAIT_MS : NOTHING_HEARD_MS);
     };
     const hear = (text: string) => {
       if (finished || !text) return;
@@ -242,7 +251,12 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     listen(false);
   }, [dictation, local]);
 
+  const start = useCallback(() => { autoBlocked = false; begin(false); }, [begin]);
+  const autoStart = useCallback(() => { if (!autoBlocked && !active && !document.hidden) begin(true); }, [begin]);
   const stop = useCallback(() => session.current?.stop(), []);
+  const cancel = useCallback(() => session.current?.cancel(), []);
+  // Claude 받아쓰기는 눌러야만 켤 수 있고, 아이폰 사파리의 기본 인식은 두 번째부터 먹통이 되어 저절로 켜지 않습니다.
+  const canAuto = dictation === null && (local || IN_APP || (!IOS && Boolean(getRecognition())));
 
   useEffect(() => {
     // 화면을 벗어나면 마이크를 놓아 줍니다. 돌아왔을 때 잠겨 있지 않도록 합니다.
@@ -254,5 +268,5 @@ export function useSpeechInput({ onText, onDone, handsFree }: Options) {
     };
   }, []);
 
-  return { supported: dictation !== null || local || Boolean(getRecognition()), phase, error, report, start, stop };
+  return { supported: Boolean(dictation) || local || Boolean(getRecognition()), phase, error, report, start, autoStart, stop, cancel, canAuto };
 }

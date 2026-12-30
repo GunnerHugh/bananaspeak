@@ -18,8 +18,10 @@ final class MicUITests: XCTestCase {
 
         // 말이 없으면 스스로 끝납니다. 정말 열렸는지는 CI가 앱 기록에서 셉니다.
         for turn in 1...3 {
-            tap(web, "눌러서 말하기")
+            // 첫 번째는 말할 차례가 되면 저절로 켜집니다.
+            if turn > 1 { tap(web, "눌러서 말하기") }
             allowAlerts(wait: turn == 1 ? 15 : 0)
+            if turn == 1 { XCTAssertTrue(button(web, "말하기 끝내기").waitForExistence(timeout: 20), "저절로 켜지지 않음") }
             shot("2-turn\(turn)")
             let ended = button(web, "눌러서 말하기").waitForExistence(timeout: 40)
             shot("3-after\(turn)")

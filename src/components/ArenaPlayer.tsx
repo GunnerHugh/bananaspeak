@@ -24,7 +24,7 @@ interface Mark { item: DiagnosticItem; right: boolean; fast: boolean }
 
 function Question({ run, at, onMark, onNext }: { run: Run; at: number; onMark: (m: Mark) => void; onNext: () => void }) {
   const { state, addSentence, noteWeak } = useStore();
-  const { quiet, verbFocus } = state.settings;
+  const { quiet, verbFocus, autoMic } = state.settings;
   const { seconds } = run.set.stages[run.stage];
   const item = run.items[at];
   const input = useRef<SpeakInputHandle>(null);
@@ -33,6 +33,9 @@ function Question({ run, at, onMark, onNext }: { run: Run; at: number; onMark: (
   const [right, setRight] = useState<boolean | null>(null);
 
   const start = () => { flushSync(() => reaction.start()); input.current?.retry(); };
+  // 두 번째 문제부터는 '다음 문제'를 누른 것이 준비됐다는 뜻이므로 바로 엽니다.
+  const { start: open } = reaction;
+  useEffect(() => { if (at > 0 && autoMic && !quiet) open(); }, [at, autoMic, quiet, open]);
   const settle = (ok: boolean) => {
     setRight(ok);
     onMark({ item, right: ok, fast: ok && reaction.fast });

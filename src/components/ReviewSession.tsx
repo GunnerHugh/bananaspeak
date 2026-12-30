@@ -7,6 +7,7 @@ import type { NoteCard } from '../types';
 import CorrectionCard from './CorrectionCard';
 import PlayerHeader from './PlayerHeader';
 import SpeakInput from './SpeakInput';
+import { useWarmMic } from './useWarmMic';
 import { DrillDiff } from './WordDiff';
 
 function Front({ card }: { card: NoteCard }) {
@@ -33,6 +34,7 @@ export default function ReviewSession({ onClose }: { onClose: () => void }) {
   const [queue, setQueue] = useState(() => dueCards(state.cards));
   const [total] = useState(queue.length);
   const [text, setText] = useState('');
+  const warm = useWarmMic();
   const [open, setOpen] = useState(false);
   const card = queue[0];
 
@@ -42,6 +44,7 @@ export default function ReviewSession({ onClose }: { onClose: () => void }) {
     if (sentence) addSentence();
   };
   const grade = (remembered: boolean) => {
+    warm();
     gradeCard(card.id, remembered);
     if (remembered) buzz();
     setQueue(([first, ...rest]) => (remembered ? rest : [...rest, first]));

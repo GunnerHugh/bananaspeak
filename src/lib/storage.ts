@@ -19,7 +19,7 @@ export const initialState: AppState = {
   cards: [],
   videos: {},
   resume: null,
-  settings: { apiKey: '', quiet: false, slowVoice: false, autoVoice: true, handsFree: true, dailyGoal: 20, dark: false, zeroText: false, reflex: false, accent: true, verbFocus: true },
+  settings: { apiKey: '', quiet: false, slowVoice: false, autoVoice: true, handsFree: true, autoMic: true, dailyGoal: 20, dark: false, zeroText: false, reflex: false, accent: true, verbFocus: true },
 };
 
 /** 기기 현지 시간 기준 날짜 (YYYY-MM-DD) */

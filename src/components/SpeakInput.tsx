@@ -1,11 +1,15 @@
 import { ArrowUp, Keyboard, Mic, Square } from 'lucide-react';
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { warmEar } from '../lib/ear';
 import { useSpeaking } from '../lib/speech';
 import { useSpeechInput } from '../lib/useSpeech';
 import { useStore } from '../store';
 import EarOffer from './EarOffer';
 import VoiceWave, { type VoiceState } from './VoiceWave';
+
+/** 튜터 목소리의 끝자락이 마이크에 들어가지 않게 두는 틈 */
+const AUTO_DELAY_MS = 350;
 
 interface Props {
   value: string;
@@ -30,7 +34,7 @@ export interface SpeakInputHandle {
 const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
   { value, onChange, onSubmit, submitOnSpeechEnd, busy = false, hidden = false, blind = false }, ref,
 ) {
-  const { quiet, handsFree } = useStore().state.settings;
+  const { quiet, handsFree, autoMic } = useStore().state.settings;
   const [typing, setTyping] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const mic = useSpeechInput({ onText: onChange, onDone: submitOnSpeechEnd ? onSubmit : undefined, handsFree });
@@ -41,9 +45,31 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
   const canSubmit = value.trim() !== '' && !busy && !active;
   const submit = () => canSubmit && onSubmit(value.trim());
 
+  const { autoStart, cancel } = mic;
+  const auto = autoMic && mic.canAuto && showMic && !typing;
+  /** 말할 차례. 이 값이 참으로 바뀔 때마다 마이크를 한 번 켭니다. */
+  const myTurn = auto && !hidden && !busy && !tutorSpeaking && value === '';
+  useEffect(() => {
+    if (!myTurn) return;
+    const timer = setTimeout(() => {
+      if (document.activeElement !== field.current) autoStart();
+    }, AUTO_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [myTurn, autoStart]);
+  // 튜터가 말하거나 '모르겠어요'로 답을 열면 듣기를 멈춥니다. 그 소리를 내 말로 받아 적지 않도록 합니다.
+  useEffect(() => { if (hidden || tutorSpeaking) cancel(); }, [hidden, tutorSpeaking, cancel]);
+  useEffect(() => {
+    if (!auto) return;
+    const warm = (e: MouseEvent) => {
+      if (!(e.target instanceof HTMLElement && e.target.matches('input, textarea')) && !document.activeElement?.matches('input, textarea')) warmEar();
+    };
+    document.addEventListener('click', warm, true);
+    return () => document.removeEventListener('click', warm, true);
+  }, [auto]);
+
   // 아이폰은 누른 순간에만 키보드와 마이크를 열어 주므로, 화면을 바로 바꾼 뒤 이어서 실행합니다.
   const type = (text: string) => {
-    flushSync(() => { onChange(text); setTyping(true); });
+    flushSync(() => { mic.cancel(); onChange(text); setTyping(true); });
     field.current?.focus();
   };
   useImperativeHandle(ref, () => ({
@@ -79,6 +105,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
             }}
             autoFocus={quiet || typing}
             readOnly={active}
+            onPointerDown={() => { if (active) type(value); }}
             autoCapitalize="sentences"
             autoCorrect="off"
             spellCheck={false}
@@ -103,7 +130,7 @@ const SpeakInput = forwardRef<SpeakInputHandle, Props>(function SpeakInput(
           <button
             type="button"
             className="icon-btn justify-self-center text-sub"
-            onClick={() => setTyping(!typing)}
+            onClick={() => (typing ? setTyping(false) : type(value))}
             aria-pressed={typing}
             aria-label="타이핑으로 입력"
           >

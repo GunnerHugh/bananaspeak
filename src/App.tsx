@@ -9,6 +9,7 @@ import ReviewSession from './components/ReviewSession';
 import SettingsModal from './components/SettingsModal';
 import SettingsPanel from './components/SettingsPanel';
 import Training from './components/Training';
+import { useWarmMic } from './components/useWarmMic';
 import { LESSONS } from './data/lessons';
 import { IN_CLAUDE } from './lib/claude';
 import { dueCards } from './lib/srs';
@@ -25,6 +26,7 @@ type Tab = (typeof TABS)[number]['id'];
 function Shell() {
   const { state } = useStore();
   const { snack } = useFeedback();
+  const warm = useWarmMic();
   const [tab, setTab] = useState<Tab>('home');
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [review, setReview] = useState<Review | null>(null);
@@ -77,13 +79,13 @@ function Shell() {
           >
             {tab === 'home' && (
               <Home
-                onStart={(l) => start(() => setLesson(l))}
-                onBoss={(r) => start(() => setReview(r))}
-                onTrain={(id) => start(() => setTrain(id))}
+                onStart={(l) => start(() => { if (state.resume?.day === l.day) warm(); setLesson(l); })}
+                onBoss={(r) => start(() => { warm(); setReview(r); })}
+                onTrain={(id) => start(() => { if (id === 'warmup') warm(); setTrain(id); })}
                 onSettings={() => setSettingsOpen(true)}
               />
             )}
-            {tab === 'notes' && <Notebook onGoHome={() => setTab('home')} onReview={() => { snack(null); setReviewing(true); }} />}
+            {tab === 'notes' && <Notebook onGoHome={() => setTab('home')} onReview={() => { snack(null); warm(); setReviewing(true); }} />}
             {tab === 'settings' && (
               <div className="px-5">
                 <h1 className="flex min-h-16 items-center text-xl font-extrabold">설정</h1>

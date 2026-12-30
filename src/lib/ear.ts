@@ -3,7 +3,7 @@ import { IN_CLAUDE } from './claude';
 import { EAR_CACHE, type FromWorker, type ToWorker } from './earFiles';
 import { HEAR_RATE } from './moonshine';
 import { IN_APP } from './native';
-import { closeRig, listenRig } from './rig';
+import { closeRig, listenRig, warmRig } from './rig';
 
 /*
  * 기기 안에서 도는 영어 음성 인식.
@@ -87,6 +87,9 @@ export const ear = {
 if (canHear && flag.get()) ear.install(true);
 
 export const useEar = () => useSyncExternalStore((notify) => { listeners.add(notify); return () => listeners.delete(notify); }, () => status);
+
+/** 자동으로 마이크를 켜기 전에, 누른 순간을 빌려 미리 열어 둡니다. */
+export const warmEar = () => { if (status.kind === 'ready' || status.kind === 'waking') warmRig(); };
 
 /** 재생 속도가 다른 녹음을 16kHz로 맞춥니다. 구간 평균을 내서 잡음이 끼지 않게 합니다. */
 export function resample(input: Float32Array, rate: number): Float32Array {
@@ -182,7 +185,16 @@ export function listenLocally(on: Listener) {
         if (loudBlocks === 3) on.onVoice();
         draft = undefined;
       }
-      if (loudBlocks < 3) return;
+      if (loudBlocks < 3) {
+        // 말을 꺼내기 전의 조용한 소리는 버립니다. 오래 생각해도 녹음이 길어지지 않습니다.
+        if ((first < 0 || length - last > rate) && length > rate * 2) {
+          blocks = blocks.slice(-Math.ceil((PAD_S * rate) / block.length));
+          length = blocks.reduce((sum, b) => sum + b.length, 0);
+          loudBlocks = last = 0;
+          first = -1;
+        }
+        return;
+      }
       const quiet = (length - last) / rate;
       if (quiet > PAUSE_S && !draft) {
         const mine = (draft = { upTo: last, text: read() });

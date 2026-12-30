@@ -211,6 +211,8 @@ export interface AppState {
     autoVoice: boolean;
     /** 말을 멈추면 자동으로 끝내고 보내기 */
     handsFree: boolean;
+    /** 말할 차례가 되면 마이크를 저절로 켜기 */
+    autoMic: boolean;
     dailyGoal: number;
     dark: boolean;
     /** 영어 글자를 숨기고 소리로만 */

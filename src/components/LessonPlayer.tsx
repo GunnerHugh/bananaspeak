@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lessonMission } from '../data/lessons';
+import { useWarmMic } from './useWarmMic';
 import { stopSpeaking } from '../lib/speech';
 import { useStore } from '../store';
 import type { Lesson, TutorResponse } from '../types';
@@ -17,6 +18,7 @@ const STEP_LABEL: Record<Step, string> = { briefing: '원리 브리핑', drill: 
 export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onClose: () => void }) {
   const { state, completeLesson, setResume } = useStore();
   const { confirm } = useFeedback();
+  const warm = useWarmMic();
   const mission = useMemo(() => lessonMission(lesson), [lesson]);
   // 하다가 나간 레슨은 그 자리에서 이어 합니다.
   const [from] = useState(() => (state.resume?.day === lesson.day && !state.completedDays.includes(lesson.day) ? state.resume : null));
@@ -57,7 +59,7 @@ export default function LessonPlayer({ lesson, onClose }: { lesson: Lesson; onCl
   return (
     <main className="pt-safe flex min-h-0 flex-1 flex-col">
       <PlayerHeader label={STEP_LABEL[step]} done={done} total={total} onClose={close} />
-      {step === 'briefing' && <BriefingStep lesson={lesson} onNext={() => setStep('drill')} onTrain={setTrain} />}
+      {step === 'briefing' && <BriefingStep lesson={lesson} onNext={() => { warm(); setStep('drill'); }} onTrain={(id) => { if (id === 'warmup') warm(); setTrain(id); }} />}
       {step === 'drill' && (
         <DrillStep
           key={drill}

@@ -17,7 +17,7 @@ const GOALS = [10, 20, 30];
 export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) => void }) {
   const { state, setSettings, resetProgress } = useStore();
   const { confirm } = useFeedback();
-  const { apiKey, quiet, slowVoice, autoVoice, handsFree, dailyGoal, dark } = state.settings;
+  const { apiKey, quiet, slowVoice, autoVoice, handsFree, autoMic, dailyGoal, dark } = state.settings;
   const [draft, setDraft] = useState(apiKey);
   const [visible, setVisible] = useState(false);
   const [badKey, setBadKey] = useState(false);
@@ -45,6 +45,7 @@ export default function SettingsPanel({ onDirty }: { onDirty?: (dirty: boolean) 
         <SwitchRow label="조용한 모드" description="마이크 대신 타이핑하고, 튜터 목소리도 자동으로 나오지 않아요" checked={quiet} onChange={(v) => setSettings({ quiet: v })} />
         <SwitchRow label="튜터 목소리 자동 재생" description="꺼도 스피커 버튼으로 들을 수 있어요" checked={autoVoice} onChange={(v) => setSettings({ autoVoice: v })} />
         <SwitchRow label="튜터 말 천천히 듣기" description="0.8배 속도로 읽어요" checked={slowVoice} onChange={(v) => setSettings({ slowVoice: v })} />
+        {!IN_CLAUDE && <SwitchRow label="말할 차례에 마이크 자동으로 켜기" description="마이크 버튼을 누르지 않고 바로 말해요" checked={autoMic} onChange={(v) => setSettings({ autoMic: v })} />}
         <SwitchRow label="말 멈추면 자동으로 보내기" description={handsFree ? '1.8초 조용하면 끝내고 바로 보내요' : '마이크를 다시 눌러 끝내고, 대화에서는 고친 뒤 보내요'} checked={handsFree} onChange={(v) => setSettings({ handsFree: v })} />
         <EarSetting />
         {!IN_CLAUDE && <SwitchRow label="어두운 화면" checked={dark} onChange={(v) => setSettings({ dark: v })} />}

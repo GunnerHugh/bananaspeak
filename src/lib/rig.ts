@@ -22,6 +22,7 @@ const MAX_REOPENS = 2;
 
 let rig: Rig | null = null;
 let sink: Sink | null = null;
+let onFail: ((e: Error) => void) | null = null;
 let idle: ReturnType<typeof setTimeout> | undefined;
 const seen = { opens: 0, blocks: 0, peak: 0 };
 
@@ -36,7 +37,7 @@ export function closeRig() {
   if (old.context.state !== 'closed') void old.context.close();
 }
 
-function openRig(onError: (e: Error) => void) {
+function openRig() {
   closeRig();
   const context = new AudioContext();
   const mine: Rig = { context, openedAt: 0, aliveAt: 0 };
@@ -66,12 +67,26 @@ function openRig(onError: (e: Error) => void) {
     (e: Error) => {
       if (rig !== mine) return;
       closeRig();
-      onError(e);
+      onFail?.(e);
     },
   );
 }
 
-const healthy = () => rig !== null && rig.context.state === 'running' && performance.now() - rig.aliveAt < 1000;
+/** 여는 중이거나, 방금까지 진짜 소리가 들어온 마이크 */
+const healthy = () => rig !== null && (!rig.openedAt || performance.now() - Math.max(rig.openedAt, rig.aliveAt) < 1000);
+export const micAlive = () => rig !== null && rig.aliveAt > 0 && performance.now() - rig.aliveAt < 1000;
+
+const rest = () => {
+  clearTimeout(idle);
+  idle = setTimeout(closeRig, IDLE_MS);
+};
+/** 곧 말할 차례일 때, 누른 순간에 미리 열어 둡니다. 아이폰은 누르지 않으면 소리 장치를 켜 주지 않습니다. */
+export function warmRig() {
+  if (sink) return;
+  if (healthy()) void rig!.context.resume();
+  else openRig();
+  rest();
+}
 
 /** 누른 순간에 바로 불러야 합니다. 돌려받은 함수를 부르면 듣기를 멈춥니다. (마이크는 잠시 열어 둡니다) */
 export function listenRig(onBlock: Sink, onReopen: () => void, onError: (e: Error) => void): () => void {
@@ -80,7 +95,9 @@ export function listenRig(onBlock: Sink, onReopen: () => void, onError: (e: Erro
   Object.assign(seen, { opens: 0, blocks: 0, peak: 0 });
   const mine: Sink = (block, rate, live) => onBlock(block, rate, live || reopens === MAX_REOPENS);
   sink = mine;
-  if (!healthy()) openRig(onError);
+  onFail = onError;
+  if (healthy()) void rig!.context.resume();
+  else openRig();
   const watch = setInterval(() => {
     // 권한을 묻는 중(openedAt 0)이면 기다립니다.
     if (rig && !rig.openedAt) return;
@@ -88,14 +105,14 @@ export function listenRig(onBlock: Sink, onReopen: () => void, onError: (e: Erro
     if (reopens === MAX_REOPENS) return;
     reopens++;
     onReopen();
-    if (sink === mine) openRig(onError);
+    if (sink === mine) openRig();
   }, 250);
   return () => {
     clearInterval(watch);
     if (sink !== mine) return;
     sink = null;
-    clearTimeout(idle);
-    idle = setTimeout(closeRig, IDLE_MS);
+    onFail = null;
+    rest();
   };
 }
 
