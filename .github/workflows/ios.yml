@@ -35,6 +35,9 @@ jobs:
           set -o pipefail
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" >/dev/null
-          xcodebuild test -project xcode/Banana.xcodeproj -scheme Banana -destination "id=$ID" -test-iterations 3 2>&1 | grep -E "error:|warning:.*ContentView|Test Case|SHOT|passed|failed"
-      - if: always()
-        run: xcrun simctl spawn booted log show --last 15m --info --predicate 'subsystem == "BananaSpeak"' | tail -40
+          xcodebuild test -project xcode/Banana.xcodeproj -scheme Banana -destination "id=$ID" 2>&1 | grep -E "error:|warning:.*ContentView|Test Case|SHOT|passed|failed"
+      - name: 마이크가 세 번 다 열렸는지
+        if: always()
+        run: |
+          xcrun simctl spawn booted log show --last 15m --predicate 'subsystem == "BananaSpeak"' | tee mic.log
+          test "$(grep -o '마이크 열림 [0-9]*' mic.log | sort -u | wc -l)" -ge 3

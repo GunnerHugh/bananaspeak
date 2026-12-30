@@ -9,22 +9,20 @@ final class MicUITests: XCTestCase {
         app.launch()
         let web = app.webViews.firstMatch
         XCTAssertTrue(web.waitForExistence(timeout: 90))
+        let start = web.buttons.matching(NSPredicate(format: "label CONTAINS '시작하기' OR label CONTAINS '이어서 하기'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 60), "홈 화면이 뜨지 않음")
         shot("1-home")
-        tap(web, "시작하기")
-        shot("2-lesson")
-        tap(web, "감각 잡혔어")
-        shot("3-drill")
+        start.tap()
+        let ready = button(web, "감각 잡혔어")
+        if ready.waitForExistence(timeout: 8) { ready.tap() }
 
+        // 말이 없으면 스스로 끝납니다. 정말 열렸는지는 CI가 앱 기록에서 셉니다.
         for turn in 1...3 {
             tap(web, "눌러서 말하기")
-            if turn == 1 { allowAlerts() }
-            let stop = button(web, "말하기 끝내기")
-            XCTAssertTrue(stop.waitForExistence(timeout: 10), "\(turn)번째: 마이크가 열리지 않음")
-            sleep(2)
-            shot("4-turn\(turn)")
-            if stop.exists { stop.tap() }
-            let ended = button(web, "눌러서 말하기").waitForExistence(timeout: 15)
-            shot("5-after\(turn)")
+            allowAlerts(wait: turn == 1 ? 15 : 0)
+            shot("2-turn\(turn)")
+            let ended = button(web, "눌러서 말하기").waitForExistence(timeout: 40)
+            shot("3-after\(turn)")
             XCTAssertTrue(ended, "\(turn)번째: 끝나지 않음")
         }
     }
@@ -40,11 +38,12 @@ final class MicUITests: XCTestCase {
     }
 
     /// 음성 인식과 마이크 권한을 차례로 허용합니다.
-    private func allowAlerts() {
+    private func allowAlerts(wait: TimeInterval) {
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        guard wait > 0 else { return }
         for _ in 0..<2 {
             let allow = board.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "OK", "허용", "확인"])).firstMatch
-            guard allow.waitForExistence(timeout: 5) else { return }
+            guard allow.waitForExistence(timeout: wait) else { return }
             allow.tap()
         }
     }

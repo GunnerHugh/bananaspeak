@@ -202,7 +202,7 @@ final class Mic {
             }
             do {
                 try open(recognizer)
-                log.info("마이크 열림 \(newID)")
+                log.notice("마이크 열림 \(newID)")
                 onEvent?(newID, "start", "")
             } catch {
                 log.error("마이크를 열지 못함: \(error, privacy: .public)")
@@ -235,7 +235,7 @@ final class Mic {
 
     private func end(_ error: String?) {
         let finished = id
-        log.info("마이크 끝 \(finished)")
+        log.notice("마이크 끝 \(finished)")
         cancel()
         if let error { onEvent?(finished, "error", error) }
         onEvent?(finished, "end", "")
